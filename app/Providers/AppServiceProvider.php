@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Services\Ai\Adapters\OpenAiAdapter;
+use App\Services\Ai\Contracts\AiProviderInterface;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -13,7 +15,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        // Enlace para adaptadores del asistente de IA en hito posterior
+        $this->app->bind(AiProviderInterface::class, OpenAiAdapter::class);
     }
 
     /**

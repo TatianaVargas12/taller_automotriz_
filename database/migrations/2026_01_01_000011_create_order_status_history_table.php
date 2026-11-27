@@ -30,8 +30,14 @@ return new class extends Migration
                 ->constrained('users')
                 ->nullOnDelete()
                 ->comment('Usuario que ejecutó la transición de estado');
+            $table->foreignId('changed_by')
+                ->nullable()
+                ->constrained('users')
+                ->nullOnDelete();
             $table->string('previous_status', 30)->nullable()->comment('Estado de origen');
-            $table->string('new_status', 30)->comment('Nuevo estado alcanzado');
+            $table->string('from_status', 30)->nullable();
+            $table->string('new_status', 30)->nullable()->comment('Nuevo estado alcanzado');
+            $table->string('to_status', 30)->nullable();
             $table->text('reason')->nullable()->comment('Justificación de cambio o motivo de cancelación');
             $table->timestamp('created_at')->useCurrent()->comment('Timestamp exacto de la transición inmutable');
 

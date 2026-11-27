@@ -7,6 +7,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * Modelo OrderService (Línea de servicio individual en orden).
@@ -20,8 +21,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $quantity
  * @property string $subtotal
  * @property string|null $notes
- * @property \Illuminate\Support\Carbon $created_at
- * @property \Illuminate\Support\Carbon $updated_at
+ * @property Carbon $created_at
+ * @property Carbon $updated_at
  */
 class OrderService extends Model
 {
@@ -70,6 +71,10 @@ class OrderService extends Model
     protected static function booted(): void
     {
         static::saving(function (OrderService $item) {
+            if (empty($item->service_name)) {
+                $service = Service::find($item->service_id);
+                $item->service_name = $service?->name ?? 'Servicio Estándar';
+            }
             if (empty($item->subtotal)) {
                 $item->subtotal = number_format(
                     ((float) $item->unit_price) * ((int) $item->quantity),

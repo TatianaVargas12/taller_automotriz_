@@ -28,13 +28,16 @@ return new class extends Migration
                 ->constrained('users')
                 ->nullOnDelete()
                 ->comment('Usuario del sistema asociado para login móvil/web. Opcional 1:1');
-            $table->string('first_name', 100);
-            $table->string('last_name', 100);
+            $table->string('document_type', 20)->default('CC')->nullable();
+            $table->string('name', 150)->nullable();
+            $table->string('first_name', 100)->nullable();
+            $table->string('last_name', 100)->nullable();
             $table->string('document_number', 50)->unique('mechanics_document_number_unique');
-            $table->string('phone', 50)->index('mechanics_phone_index');
+            $table->string('phone', 50)->nullable()->index('mechanics_phone_index');
             $table->string('email', 150)->nullable();
             $table->string('specialty', 100)->nullable()->comment('Especialidad técnica: Motores, Frenos, Electricidad, Suspensión');
-            $table->string('status', 20)->default('active')->index('mechanics_status_index')->comment('active o inactive');
+            $table->string('status', 20)->default('Activo')->index('mechanics_status_index')->comment('active o inactive');
+            $table->boolean('is_active')->default(true)->index();
             $table->timestamps();
 
             $table->index(['last_name', 'first_name'], 'mechanics_full_name_index');

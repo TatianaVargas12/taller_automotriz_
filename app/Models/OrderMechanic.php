@@ -7,6 +7,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * Modelo OrderMechanic (Vínculo técnico asignado a orden de servicio).
@@ -15,10 +16,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $id
  * @property int $order_id
  * @property int $mechanic_id
- * @property \Illuminate\Support\Carbon $assigned_at
+ * @property Carbon $assigned_at
  * @property string|null $notes
- * @property \Illuminate\Support\Carbon $created_at
- * @property \Illuminate\Support\Carbon $updated_at
+ * @property Carbon $created_at
+ * @property Carbon $updated_at
  */
 class OrderMechanic extends Model
 {
@@ -30,6 +31,7 @@ class OrderMechanic extends Model
         'order_id',
         'mechanic_id',
         'assigned_at',
+        'role_description',
         'notes',
     ];
 

@@ -18,7 +18,9 @@ class VehicleApiTest extends TestCase
     use RefreshDatabase;
 
     private User $admin;
+
     private User $receptionist;
+
     private Client $client;
 
     protected function setUp(): void

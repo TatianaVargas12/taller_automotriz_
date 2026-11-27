@@ -118,8 +118,11 @@ class OrderDomainService
             OrderStatusHistory::create([
                 'order_id' => $order->id,
                 'user_id' => $currentUser?->id,
+                'changed_by' => $currentUser?->id,
                 'previous_status' => null,
+                'from_status' => null,
                 'new_status' => OrderStatus::PENDIENTE->value,
+                'to_status' => OrderStatus::PENDIENTE->value,
                 'reason' => 'Apertura de orden de servicio e ingreso a recepción.',
             ]);
 
@@ -254,6 +257,7 @@ class OrderDomainService
         DB::transaction(function () use ($order, $mechanic, $data, $currentUser) {
             $order->mechanics()->attach($mechanic->id, [
                 'assigned_at' => now(),
+                'role_description' => $data['role_description'] ?? null,
                 'notes' => $data['notes'] ?? null,
             ]);
 
@@ -367,7 +371,7 @@ class OrderDomainService
         if ($order->status !== OrderStatus::FINALIZADA) {
             throw ValidationException::withMessages([
                 'status' => [
-                    'No se puede entregar una orden que no haya alcanzado previamente el estado Finalizada (estado actual: ' . $order->status->label() . ').',
+                    'No se puede entregar una orden que no haya alcanzado previamente el estado Finalizada (estado actual: '.$order->status->label().').',
                 ],
             ]);
         }
@@ -417,7 +421,7 @@ class OrderDomainService
         if (in_array($order->status, [OrderStatus::FINALIZADA, OrderStatus::ENTREGADA], true)) {
             throw ValidationException::withMessages([
                 'status' => [
-                    'No se puede cancelar una orden que ya ha sido ' . $order->status->label() . '.',
+                    'No se puede cancelar una orden que ya ha sido '.$order->status->label().'.',
                 ],
             ]);
         }
@@ -484,12 +488,12 @@ class OrderDomainService
      */
     protected function validatePreconditionsForRepair(Order $order): void
     {
+        $errors = [];
+
         // 1. Debe tener al menos un servicio cargado
         $servicesCount = $order->orderServices()->count();
         if ($servicesCount === 0) {
-            throw ValidationException::withMessages([
-                'services' => ['Debe cargar al menos un servicio antes de pasar la orden a estado En Reparación.'],
-            ]);
+            $errors['services'] = ['Debe cargar al menos un servicio antes de pasar la orden a estado En Reparación.'];
         }
 
         // 2. Debe tener al menos un mecánico activo asignado
@@ -498,9 +502,11 @@ class OrderDomainService
             ->count();
 
         if ($activeMechanicsCount === 0) {
-            throw ValidationException::withMessages([
-                'mechanics' => ['Debe asignar al menos un mecánico activo antes de enviar la orden a reparación.'],
-            ]);
+            $errors['mechanics'] = ['Debe asignar al menos un mecánico activo antes de enviar la orden a reparación.'];
+        }
+
+        if (! empty($errors)) {
+            throw ValidationException::withMessages($errors);
         }
     }
 

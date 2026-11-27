@@ -8,7 +8,6 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
-use RuntimeException;
 
 class PasswordRecoveryService
 {
@@ -22,9 +21,10 @@ class PasswordRecoveryService
      */
     public function recoverUsername(string $channel, string $identifier, string $ip = '127.0.0.1'): array
     {
-        $rateLimitKey = 'recover_username:' . md5($identifier . '|' . $ip);
+        $rateLimitKey = 'recover_username:'.md5($identifier.'|'.$ip);
         if (RateLimiter::tooManyAttempts($rateLimitKey, 5)) {
             $seconds = RateLimiter::availableIn($rateLimitKey);
+
             return [
                 'success' => false,
                 'message' => "Demasiadas solicitudes de recuperación. Inténtalo de nuevo en {$seconds} segundos.",
@@ -81,9 +81,10 @@ class PasswordRecoveryService
      */
     public function requestPasswordReset(string $channel, string $identifier, string $ip = '127.0.0.1'): array
     {
-        $rateLimitKey = 'pwd_reset_req:' . md5($identifier . '|' . $ip);
+        $rateLimitKey = 'pwd_reset_req:'.md5($identifier.'|'.$ip);
         if (RateLimiter::tooManyAttempts($rateLimitKey, 5)) {
             $seconds = RateLimiter::availableIn($rateLimitKey);
+
             return [
                 'success' => false,
                 'message' => "Has alcanzado el límite de intentos permitidos. Espera {$seconds} segundos para volver a intentarlo.",
@@ -175,6 +176,7 @@ class PasswordRecoveryService
 
         if ($record->attempts >= 5) {
             DB::table('password_reset_tokens')->where('id', $record->id)->delete();
+
             return [
                 'valid' => false,
                 'message' => 'Se ha excedido el límite de intentos fallidos. Solicita un nuevo código.',
@@ -185,6 +187,7 @@ class PasswordRecoveryService
         if (! hash_equals($record->token, $hashedInput)) {
             DB::table('password_reset_tokens')->where('id', $record->id)->increment('attempts');
             $remaining = 4 - $record->attempts;
+
             return [
                 'valid' => false,
                 'message' => "El código ingresado es incorrecto. Intentos restantes: {$remaining}.",
@@ -238,6 +241,7 @@ class PasswordRecoveryService
 
         if (! $user) {
             DB::table('password_reset_tokens')->where('id', $record->id)->delete();
+
             return [
                 'success' => false,
                 'message' => 'No se encontró el usuario vinculado a este restablecimiento.',

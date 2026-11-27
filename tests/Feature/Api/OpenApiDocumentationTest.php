@@ -121,7 +121,7 @@ class OpenApiDocumentationTest extends TestCase
             if (str_starts_with($uri, 'api/v1/')) {
                 $subPath = substr($uri, strlen('api/v1'));
                 if (! str_starts_with($subPath, '/')) {
-                    $subPath = '/' . $subPath;
+                    $subPath = '/'.$subPath;
                 }
 
                 $methods = array_filter(

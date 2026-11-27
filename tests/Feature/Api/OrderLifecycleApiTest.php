@@ -22,12 +22,19 @@ class OrderLifecycleApiTest extends TestCase
     use RefreshDatabase;
 
     private User $admin;
+
     private User $receptionist;
+
     private Client $client;
+
     private Vehicle $vehicle;
+
     private Mechanic $activeMechanic;
+
     private Mechanic $inactiveMechanic;
+
     private Service $activeService;
+
     private Service $inactiveService;
 
     protected function setUp(): void

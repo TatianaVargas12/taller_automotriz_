@@ -1314,7 +1314,7 @@
                     "Órdenes de Servicio"
                 ],
                 "summary": "Agregar servicio a la orden con snapshot inmutable",
-                "description": "Copia el precio unitario del catálogo y congela la línea en `order_services`. Rechaza servicios inactivos (422) y órdenes en `ENTREGADA` (422).",
+                "description": "Snapshot inmutable: Copia el precio unitario del catálogo y congela la línea en `order_services`. Rechaza servicios inactivos (422) y órdenes en `ENTREGADA` (422).",
                 "parameters": [
                     {
                         "name": "order",
@@ -1645,6 +1645,109 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationError"
+                    }
+                }
+            }
+        },
+        "/auth/recovery/username": {
+            "post": {
+                "tags": [
+                    "Autenticación"
+                ],
+                "summary": "Recuperar nombre de usuario por canal email o teléfono",
+                "description": "Envía el nombre de usuario registrado al canal especificado con respuesta neutra.",
+                "responses": {
+                    "200": {
+                        "description": "Solicitud procesada."
+                    }
+                }
+            }
+        },
+        "/auth/recovery/password/request": {
+            "post": {
+                "tags": [
+                    "Autenticación"
+                ],
+                "summary": "Solicitar código o enlace de restablecimiento de contraseña",
+                "description": "Genera un código temporal de recuperación y lo envía al canal seleccionado.",
+                "responses": {
+                    "200": {
+                        "description": "Código generado."
+                    }
+                }
+            }
+        },
+        "/auth/recovery/password/verify-code": {
+            "post": {
+                "tags": [
+                    "Autenticación"
+                ],
+                "summary": "Verificar código OTP de recuperación de contraseña",
+                "description": "Valida el código de 6 dígitos temporal.",
+                "responses": {
+                    "200": {
+                        "description": "Código válido."
+                    },
+                    "422": {
+                        "description": "Código inválido o expirado."
+                    }
+                }
+            }
+        },
+        "/auth/recovery/password/reset": {
+            "post": {
+                "tags": [
+                    "Autenticación"
+                ],
+                "summary": "Restablecer contraseña con código verificado",
+                "description": "Actualiza la contraseña del usuario en base de datos.",
+                "responses": {
+                    "200": {
+                        "description": "Contraseña actualizada."
+                    }
+                }
+            }
+        },
+        "/ai/generate-user-story": {
+            "post": {
+                "tags": [
+                    "Asistente IA"
+                ],
+                "summary": "Generar historia de usuario técnica con IA",
+                "description": "Genera historia técnica ágil estructurada con sanitización de PII bajo Ley 1581.",
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Historia generada."
+                    },
+                    "503": {
+                        "description": "Servicio IA no disponible."
+                    }
+                }
+            }
+        },
+        "/ai/generate-docs": {
+            "post": {
+                "tags": [
+                    "Asistente IA"
+                ],
+                "summary": "Generar documentación técnica con IA",
+                "description": "Genera documentación de arquitectura y endpoints con sanitización de PII.",
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Documentación generada."
+                    },
+                    "503": {
+                        "description": "Servicio IA no disponible."
                     }
                 }
             }

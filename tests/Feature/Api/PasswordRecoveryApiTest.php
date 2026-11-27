@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Api;
 
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -12,6 +11,8 @@ use Tests\TestCase;
 
 class PasswordRecoveryApiTest extends TestCase
 {
+    use RefreshDatabase;
+
     /**
      * Test: Recuperación de usuario retorna mensaje neutro exista o no la cuenta.
      */

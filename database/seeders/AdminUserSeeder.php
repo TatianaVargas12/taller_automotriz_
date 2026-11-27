@@ -24,9 +24,9 @@ class AdminUserSeeder extends Seeder
      */
     public function run(): void
     {
-        $adminName = env('ADMIN_NAME', 'Administrador Principal');
-        $adminEmail = env('ADMIN_EMAIL', 'admin@taller.local');
-        $adminPassword = env('ADMIN_PASSWORD', 'AdminSecure2026!*');
+        $adminName = getenv('ADMIN_NAME') ?: (env('ADMIN_NAME') ?: 'Administrador Principal');
+        $adminEmail = getenv('ADMIN_EMAIL') ?: (env('ADMIN_EMAIL') ?: 'admin@taller.local');
+        $adminPassword = getenv('ADMIN_PASSWORD') ?: (env('ADMIN_PASSWORD') ?: 'AdminSecure2026!*');
 
         $adminUser = User::query()->updateOrCreate(
             ['email' => $adminEmail],

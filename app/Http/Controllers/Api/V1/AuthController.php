@@ -93,6 +93,8 @@ class AuthController extends BaseApiController
                 $user->currentAccessToken()->delete();
             }
 
+            auth()->forgetGuards();
+
             $this->auditService->log(
                 entityType: 'User',
                 entityId: $user->id,

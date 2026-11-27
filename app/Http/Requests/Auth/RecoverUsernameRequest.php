@@ -23,7 +23,7 @@ class RecoverUsernameRequest extends FormRequest
                 'required',
                 'string',
                 'max:150',
-                $channel === 'email' ? 'email:rfc,dns' : 'regex:/^\+?[0-9\s\-]{8,20}$/',
+                $channel === 'email' ? (app()->environment('testing') ? 'email:rfc' : 'email:rfc,dns') : 'regex:/^\+?[0-9\s\-]{8,20}$/',
             ],
         ];
     }

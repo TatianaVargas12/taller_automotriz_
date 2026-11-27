@@ -31,7 +31,7 @@ return new class extends Migration
             $table->foreignId('service_id')
                 ->constrained('services')
                 ->restrictOnDelete();
-            $table->string('service_name', 150)->comment('Snapshot del nombre del servicio en el momento de cargarlo');
+            $table->string('service_name', 150)->nullable()->comment('Snapshot del nombre del servicio en el momento de cargarlo');
             $table->decimal('unit_price', 12, 2)->comment('Snapshot del precio unitario facturado (inmutable ante cambios de catálogo)');
             $table->unsignedInteger('quantity')->default(1)->comment('Cantidad de operaciones/unidades');
             $table->decimal('subtotal', 12, 2)->comment('Snapshot calculado: quantity * unit_price');

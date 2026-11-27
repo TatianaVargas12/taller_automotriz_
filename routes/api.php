@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Api\V1\AiController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\ClientController;
 use App\Http\Controllers\Api\V1\HealthController;
@@ -146,6 +147,14 @@ Route::prefix('v1')->group(function () {
         Route::middleware('role:admin,receptionist,mechanic')->group(function () {
             Route::put('/orders/{order}', [OrderController::class, 'update'])->name('api.v1.orders.update');
             Route::post('/orders/{order}/transition', [OrderStatusController::class, 'transition'])->name('api.v1.orders.transition');
+        });
+
+        // ---------------------------------------------------------
+        // Módulo 6: Asistente IA (BFF Endpoints)
+        // ---------------------------------------------------------
+        Route::middleware('role:admin,receptionist')->group(function () {
+            Route::post('/ai/generate-user-story', [AiController::class, 'generateUserStory'])->name('api.v1.ai.user_story');
+            Route::post('/ai/generate-docs', [AiController::class, 'generateDocs'])->name('api.v1.ai.docs');
         });
     });
 });

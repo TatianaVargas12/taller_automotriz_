@@ -46,6 +46,14 @@ enum OrderStatus: string
     }
 
     /**
+     * Determina si la orden es de solo lectura.
+     */
+    public function isReadOnly(): bool
+    {
+        return $this->isTerminal();
+    }
+
+    /**
      * Determina si la orden puede pasar al estado ENTREGADA.
      * Regla PRD CA-5.3.3: Solo puede entregarse una orden que haya alcanzado FINALIZADA.
      */
@@ -60,7 +68,7 @@ enum OrderStatus: string
      */
     public function canBeCancelled(): bool
     {
-        return !in_array($this, [self::FINALIZADA, self::ENTREGADA, self::CANCELADA], true);
+        return ! in_array($this, [self::FINALIZADA, self::ENTREGADA, self::CANCELADA], true);
     }
 
     /**

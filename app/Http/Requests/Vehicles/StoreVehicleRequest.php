@@ -26,7 +26,7 @@ class StoreVehicleRequest extends FormRequest
             'plate' => ['required', 'string', 'max:15'],
             'brand' => ['required', 'string', 'max:60'],
             'model' => ['required', 'string', 'max:60'],
-            'year' => ['required', 'integer', 'min:1950', 'max:' . ($currentYear + 2)],
+            'year' => ['required', 'integer', 'min:1950', 'max:'.($currentYear + 2)],
             'color' => ['nullable', 'string', 'max:40'],
             'type' => ['nullable', 'string', 'max:40'],
             'vin' => ['nullable', 'string', 'max:30'],

@@ -26,13 +26,15 @@ class UpdateVehicleRequest extends FormRequest
             'plate' => ['sometimes', 'required', 'string', 'max:15'],
             'brand' => ['sometimes', 'required', 'string', 'max:60'],
             'model' => ['sometimes', 'required', 'string', 'max:60'],
-            'year' => ['sometimes', 'required', 'integer', 'min:1950', 'max:' . ($currentYear + 2)],
+            'year' => ['sometimes', 'required', 'integer', 'min:1950', 'max:'.($currentYear + 2)],
             'color' => ['nullable', 'string', 'max:40'],
             'type' => ['nullable', 'string', 'max:40'],
             'vin' => ['nullable', 'string', 'max:30'],
             'current_mileage' => ['sometimes', 'required', 'integer', 'min:0'],
             'allow_lower_mileage' => ['nullable', 'boolean'],
+            'override_mileage' => ['nullable', 'boolean'],
             'mileage_correction_reason' => ['nullable', 'string', 'max:500'],
+            'override_reason' => ['nullable', 'string', 'max:500'],
             'status' => ['sometimes', 'required', 'string', Rule::in(['Activo', 'Inactivo'])],
         ];
     }

@@ -16,7 +16,9 @@ class ClientApiTest extends TestCase
     use RefreshDatabase;
 
     protected User $adminUser;
+
     protected User $receptionistUser;
+
     protected User $mechanicUser;
 
     protected function setUp(): void

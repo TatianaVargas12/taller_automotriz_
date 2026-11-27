@@ -17,9 +17,13 @@ class RbacApiTest extends TestCase
     use RefreshDatabase;
 
     private User $admin;
+
     private User $receptionist;
+
     private User $mechanic;
+
     private User $clientUser;
+
     private Client $client;
 
     protected function setUp(): void

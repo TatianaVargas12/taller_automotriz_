@@ -13,14 +13,23 @@ class CancelOrderRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('cancellation_reason') && ! $this->has('reason')) {
+            $this->merge([
+                'reason' => $this->input('cancellation_reason'),
+            ]);
+        }
+    }
+
     /**
      * @return array<string, mixed>
      */
     public function rules(): array
     {
         return [
-            'reason' => ['required_without:cancellation_reason', 'nullable', 'string', 'min:5', 'max:1000'],
-            'cancellation_reason' => ['required_without:reason', 'nullable', 'string', 'min:5', 'max:1000'],
+            'reason' => ['required', 'string', 'min:5', 'max:1000'],
+            'cancellation_reason' => ['nullable', 'string', 'max:1000'],
         ];
     }
 

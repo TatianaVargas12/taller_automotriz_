@@ -20,6 +20,7 @@ class AssignOrderMechanicRequest extends FormRequest
     {
         return [
             'mechanic_id' => ['required', 'integer', 'exists:mechanics,id'],
+            'role_description' => ['nullable', 'string', 'max:500'],
             'notes' => ['nullable', 'string', 'max:500'],
         ];
     }

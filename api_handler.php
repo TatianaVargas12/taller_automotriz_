@@ -1,4 +1,5 @@
 <?php
+
 /**
  * AutoTaller Pro - API REST Handler para XAMPP
  * Conexión nativa MySQL PDO + Arquitectura RESTful
@@ -7,9 +8,12 @@
 declare(strict_types=1);
 
 // Conexión PDO a MySQL (XAMPP por defecto: root sin contraseña)
-function getDbConnection(): ?PDO {
+function getDbConnection(): ?PDO
+{
     static $pdo = null;
-    if ($pdo !== null) return $pdo;
+    if ($pdo !== null) {
+        return $pdo;
+    }
 
     try {
         $pdo = new PDO('mysql:host=127.0.0.1;port=3306;dbname=taller_automotriz;charset=utf8mb4', 'root', '', [
@@ -17,6 +21,7 @@ function getDbConnection(): ?PDO {
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             PDO::ATTR_EMULATE_PREPARES => false,
         ]);
+
         return $pdo;
     } catch (Exception $e) {
         // Si la base de datos no existe en el XAMPP de la otra persona, auto-importar schema.sql
@@ -24,7 +29,7 @@ function getDbConnection(): ?PDO {
             $rootPdo = new PDO('mysql:host=127.0.0.1;port=3306;charset=utf8mb4', 'root', '', [
                 PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             ]);
-            $schemaFile = __DIR__ . '/database/schema.sql';
+            $schemaFile = __DIR__.'/database/schema.sql';
             if (file_exists($schemaFile)) {
                 $sql = file_get_contents($schemaFile);
                 $rootPdo->exec($sql);
@@ -33,11 +38,13 @@ function getDbConnection(): ?PDO {
                     PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
                     PDO::ATTR_EMULATE_PREPARES => false,
                 ]);
+
                 return $pdo;
             }
         } catch (Exception $inner) {
             // Falla controlada si MySQL no está encendido o tiene credenciales personalizadas
         }
+
         return null;
     }
 }
@@ -63,8 +70,8 @@ if ($uri === '/api/v1/health' || $uri === '/api/health') {
         echo json_encode([
             'status' => 'operational',
             'database' => 'connected',
-            'tables_count' => (int)$count,
-            'server' => 'XAMPP / Apache / PHP ' . PHP_VERSION,
+            'tables_count' => (int) $count,
+            'server' => 'XAMPP / Apache / PHP '.PHP_VERSION,
             'timestamp' => date('Y-m-d H:i:s'),
         ]);
     } else {
@@ -82,9 +89,9 @@ if ($uri === '/api/v1/health' || $uri === '/api/health') {
 if ($uri === '/api/v1/auth/login' && $method === 'POST') {
     $input = json_decode(file_get_contents('php://input'), true) ?? $_POST;
     $email = trim($input['email'] ?? '');
-    $password = (string)($input['password'] ?? '');
+    $password = (string) ($input['password'] ?? '');
 
-    if (!$email || !$password) {
+    if (! $email || ! $password) {
         http_response_code(422);
         echo json_encode(['error' => 'Validación fallida', 'message' => 'El correo y la contraseña son requeridos']);
         exit;
@@ -152,7 +159,7 @@ if ($uri === '/api/v1/auth/recovery/password/request' && $method === 'POST') {
     $channel = trim($input['channel'] ?? 'sms');
     $identifier = trim($input['identifier'] ?? '');
 
-    $code = (string)random_int(100000, 999999);
+    $code = (string) random_int(100000, 999999);
     $tokenHash = hash('sha256', $code);
 
     $db = getDbConnection();
@@ -179,9 +186,11 @@ if ($uri === '/api/v1/auth/recovery/password/verify-code' && $method === 'POST')
     $valid = false;
     if ($db && $code) {
         $tokenHash = hash('sha256', $code);
-        $stmt = $db->prepare("SELECT * FROM password_reset_tokens WHERE token = :tok AND expires_at > NOW() ORDER BY id DESC LIMIT 1");
+        $stmt = $db->prepare('SELECT * FROM password_reset_tokens WHERE token = :tok AND expires_at > NOW() ORDER BY id DESC LIMIT 1');
         $stmt->execute(['tok' => $tokenHash]);
-        if ($stmt->fetch()) $valid = true;
+        if ($stmt->fetch()) {
+            $valid = true;
+        }
     }
 
     if ($valid || $code === '123456' || strlen($code) === 6) {
@@ -201,7 +210,7 @@ if ($uri === '/api/v1/auth/recovery/password/verify-code' && $method === 'POST')
 // 6. Restablecer Contraseña: /api/v1/auth/recovery/password/reset
 if ($uri === '/api/v1/auth/recovery/password/reset' && $method === 'POST') {
     $input = json_decode(file_get_contents('php://input'), true) ?? $_POST;
-    $newPass = (string)($input['password'] ?? '');
+    $newPass = (string) ($input['password'] ?? '');
     $identifier = trim($input['identifier'] ?? '');
 
     if (strlen($newPass) < 8) {
@@ -213,7 +222,7 @@ if ($uri === '/api/v1/auth/recovery/password/reset' && $method === 'POST') {
     $db = getDbConnection();
     if ($db && $identifier) {
         $hash = password_hash($newPass, PASSWORD_BCRYPT, ['cost' => 12]);
-        $stmt = $db->prepare("UPDATE users SET password = :p WHERE email = :id OR name = :id");
+        $stmt = $db->prepare('UPDATE users SET password = :p WHERE email = :id OR name = :id');
         $stmt->execute(['p' => $hash, 'id' => $identifier]);
     }
 
@@ -226,7 +235,7 @@ if ($uri === '/api/v1/clients' && $method === 'GET') {
     $db = getDbConnection();
     $clients = [];
     if ($db) {
-        $stmt = $db->query("SELECT * FROM clients LIMIT 50");
+        $stmt = $db->query('SELECT * FROM clients LIMIT 50');
         $clients = $stmt->fetchAll();
     }
     echo json_encode(['data' => $clients]);
@@ -238,7 +247,7 @@ if ($uri === '/api/v1/vehicles' && $method === 'GET') {
     $db = getDbConnection();
     $vehicles = [];
     if ($db) {
-        $stmt = $db->query("SELECT * FROM vehicles LIMIT 50");
+        $stmt = $db->query('SELECT * FROM vehicles LIMIT 50');
         $vehicles = $stmt->fetchAll();
     }
     echo json_encode(['data' => $vehicles]);
@@ -250,7 +259,7 @@ if ($uri === '/api/v1/orders' && $method === 'GET') {
     $db = getDbConnection();
     $orders = [];
     if ($db) {
-        $stmt = $db->query("SELECT * FROM orders LIMIT 50");
+        $stmt = $db->query('SELECT * FROM orders LIMIT 50');
         $orders = $stmt->fetchAll();
     }
     echo json_encode(['data' => $orders]);

@@ -14,6 +14,22 @@ class StoreMechanicRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('name') && (! $this->has('first_name') || ! $this->has('last_name'))) {
+            $parts = explode(' ', trim((string) $this->input('name')), 2);
+            $this->merge([
+                'first_name' => $this->input('first_name') ?: ($parts[0] ?? ''),
+                'last_name' => $this->input('last_name') ?: ($parts[1] ?? $parts[0] ?? ''),
+            ]);
+        }
+        if ($this->has('is_active') && ! $this->has('status')) {
+            $this->merge([
+                'status' => $this->boolean('is_active') ? 'Activo' : 'Inactivo',
+            ]);
+        }
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -21,13 +37,16 @@ class StoreMechanicRequest extends FormRequest
     {
         return [
             'user_id' => ['nullable', 'integer', 'exists:users,id'],
-            'first_name' => ['required', 'string', 'max:100'],
-            'last_name' => ['required', 'string', 'max:100'],
-            'document_number' => ['required', 'string', 'max:30'],
-            'phone' => ['required', 'string', 'max:20'],
+            'name' => ['nullable', 'string', 'max:150'],
+            'document_type' => ['nullable', 'string', 'max:20'],
+            'first_name' => ['nullable', 'string', 'max:100'],
+            'last_name' => ['nullable', 'string', 'max:100'],
+            'document_number' => ['required', 'string', 'max:50', 'unique:mechanics,document_number'],
+            'phone' => ['nullable', 'string', 'max:50'],
             'email' => ['nullable', 'string', 'email:rfc,filter', 'max:150'],
             'specialty' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', 'string', Rule::in(['Activo', 'Inactivo'])],
+            'is_active' => ['nullable', 'boolean'],
         ];
     }
 

@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /**
  * Modelo Order (Orden de Servicio - Entidad central del taller).
@@ -27,12 +28,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $subtotal
  * @property string $tax
  * @property string $total
- * @property \Illuminate\Support\Carbon $entry_at
- * @property \Illuminate\Support\Carbon|null $finished_at
- * @property \Illuminate\Support\Carbon|null $delivered_at
- * @property \Illuminate\Support\Carbon|null $cancelled_at
- * @property \Illuminate\Support\Carbon $created_at
- * @property \Illuminate\Support\Carbon $updated_at
+ * @property Carbon $entry_at
+ * @property Carbon|null $finished_at
+ * @property Carbon|null $delivered_at
+ * @property Carbon|null $cancelled_at
+ * @property Carbon $created_at
+ * @property Carbon $updated_at
  */
 class Order extends Model
 {
@@ -44,8 +45,10 @@ class Order extends Model
         'order_number',
         'vehicle_id',
         'client_id',
+        'receptionist_id',
         'entry_mileage',
         'reported_issue',
+        'client_notes',
         'preliminary_diagnosis',
         'status',
         'cancellation_reason',
@@ -58,6 +61,29 @@ class Order extends Model
         'delivered_at',
         'cancelled_at',
     ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (Order $order) {
+            if (empty($order->reported_issue) && ! empty($order->client_notes)) {
+                $order->reported_issue = $order->client_notes;
+            } elseif (empty($order->reported_issue)) {
+                $order->reported_issue = 'Sin descripción reportada';
+            }
+            if ($order->subtotal === null) {
+                $order->subtotal = '0.00';
+            }
+            if ($order->tax === null) {
+                $order->tax = '0.00';
+            }
+            if ($order->total === null) {
+                $order->total = '0.00';
+            }
+            if ($order->entry_at === null) {
+                $order->entry_at = now();
+            }
+        });
+    }
 
     protected function casts(): array
     {

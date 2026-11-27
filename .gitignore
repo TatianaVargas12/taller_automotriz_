@@ -9,3 +9,6 @@ coverage/
 vendor/
 scratch/
 .phpunit.result.cache
+composer.phar
+bootstrap/cache/
+storage/

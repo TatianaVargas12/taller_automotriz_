@@ -21,12 +21,12 @@ if (strpos($path, '/api/') !== false) {
         exit;
     }
 
-    require_once __DIR__ . '/api_handler.php';
+    require_once __DIR__.'/api_handler.php';
     exit;
 }
 
 // Servir la aplicación AutoTaller Pro completa
-$previewFile = __DIR__ . '/autotaller_design_preview.html';
+$previewFile = __DIR__.'/autotaller_design_preview.html';
 if (file_exists($previewFile)) {
     require_once $previewFile;
     exit;

@@ -118,7 +118,7 @@ class AuthApiTest extends TestCase
         $user = User::first();
         $token = $user->createToken('test-token');
 
-        $response = $this->withHeader('Authorization', 'Bearer ' . $token->plainTextToken)
+        $response = $this->withHeader('Authorization', 'Bearer '.$token->plainTextToken)
             ->postJson('/api/v1/auth/logout');
 
         $response->assertStatus(200)
@@ -139,7 +139,7 @@ class AuthApiTest extends TestCase
         ]);
 
         // Prueba que el token revocado ya no tiene acceso a endpoints protegidos (HTTP 401)
-        $followUpResponse = $this->withHeader('Authorization', 'Bearer ' . $token->plainTextToken)
+        $followUpResponse = $this->withHeader('Authorization', 'Bearer '.$token->plainTextToken)
             ->getJson('/api/v1/auth/me');
 
         $followUpResponse->assertStatus(401);

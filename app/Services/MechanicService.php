@@ -55,13 +55,16 @@ class MechanicService
         return DB::transaction(function () use ($data) {
             $mechanic = Mechanic::create([
                 'user_id' => $data['user_id'] ?? null,
-                'first_name' => $data['first_name'],
-                'last_name' => $data['last_name'],
+                'name' => $data['name'] ?? null,
+                'first_name' => $data['first_name'] ?? null,
+                'last_name' => $data['last_name'] ?? null,
+                'document_type' => $data['document_type'] ?? 'CC',
                 'document_number' => $data['document_number'],
-                'phone' => $data['phone'],
+                'phone' => $data['phone'] ?? '+573000000000',
                 'email' => $data['email'] ?? null,
                 'specialty' => $data['specialty'] ?? 'Mecánica General',
                 'status' => $data['status'] ?? 'Activo',
+                'is_active' => $data['is_active'] ?? true,
             ]);
 
             $this->auditService->log(

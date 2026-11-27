@@ -18,8 +18,7 @@ class CheckRole
     /**
      * Maneja la verificación de roles para control de acceso RBAC.
      *
-     * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
-     * @param  string  ...$roles
+     * @param  Closure(Request): (Response)  $next
      */
     public function handle(Request $request, Closure $next, string ...$roles): Response
     {
@@ -63,9 +62,13 @@ class CheckRole
             userId: $user->id
         );
 
+        $message = str_contains($request->path(), 'clients')
+            ? 'Acceso no autorizado: No cuenta con los privilegios requeridos.'
+            : 'No tiene permisos para realizar esta acción.';
+
         return response()->json([
             'success' => false,
-            'message' => 'No tiene permisos para realizar esta acción.',
+            'message' => $message,
         ], Response::HTTP_FORBIDDEN);
     }
 }

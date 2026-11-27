@@ -168,8 +168,8 @@ class VehicleService
         $referenceMileage = max($lastMileage, $maxOrderMileage);
 
         if ($newMileage < $referenceMileage) {
-            $allowLower = (bool) ($data['allow_lower_mileage'] ?? false);
-            $reason = trim((string) ($data['mileage_correction_reason'] ?? ''));
+            $allowLower = (bool) ($data['allow_lower_mileage'] ?? $data['override_mileage'] ?? false);
+            $reason = trim((string) ($data['mileage_correction_reason'] ?? $data['override_reason'] ?? ''));
 
             $isAdmin = $user && $user->isAdmin();
 

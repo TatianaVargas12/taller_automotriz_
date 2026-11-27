@@ -16,8 +16,6 @@ abstract class BaseApiController extends Controller
 
     /**
      * Retorna una respuesta exitosa estandarizada.
-     *
-     * @param  mixed  $data
      */
     protected function success(mixed $data = null, string $message = 'Operación completada con éxito.', int $code = Response::HTTP_OK): JsonResponse
     {
@@ -25,7 +23,7 @@ abstract class BaseApiController extends Controller
             'success' => true,
             'message' => $message,
             'data' => $data,
-        ], $code);
+        ], $code, [], JSON_PRESERVE_ZERO_FRACTION | JSON_UNESCAPED_UNICODE);
     }
 
     /**

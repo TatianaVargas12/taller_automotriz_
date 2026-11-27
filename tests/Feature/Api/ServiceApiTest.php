@@ -17,6 +17,7 @@ class ServiceApiTest extends TestCase
     use RefreshDatabase;
 
     private User $admin;
+
     private User $receptionist;
 
     protected function setUp(): void

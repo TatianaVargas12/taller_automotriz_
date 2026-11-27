@@ -31,6 +31,7 @@ return new class extends Migration
                 ->constrained('mechanics')
                 ->restrictOnDelete();
             $table->timestamp('assigned_at')->useCurrent()->comment('Fecha y hora en que se vinculó el técnico');
+            $table->string('role_description', 100)->nullable();
             $table->text('notes')->nullable()->comment('Tareas o sección asignada al mecánico dentro de la orden');
             $table->timestamps();
 

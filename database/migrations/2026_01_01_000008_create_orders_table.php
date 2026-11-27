@@ -37,11 +37,16 @@ return new class extends Migration
                 ->constrained('clients')
                 ->restrictOnDelete()
                 ->comment('Cliente titular en el momento de la apertura');
+            $table->foreignId('receptionist_id')
+                ->nullable()
+                ->constrained('users')
+                ->nullOnDelete();
             $table->unsignedInteger('entry_mileage')->comment('Kilometraje al momento de recepción');
-            $table->text('reported_issue')->comment('Problema manifestado por el cliente');
+            $table->text('reported_issue')->nullable()->comment('Problema manifestado por el cliente');
+            $table->text('client_notes')->nullable();
             $table->text('preliminary_diagnosis')->nullable()->comment('Diagnóstico preliminar en recepción');
             $table->string('status', 30)->default(OrderStatus::PENDIENTE->value)->index('orders_status_index');
-            
+
             // Auditoría de cancelación obligatoria por PRD CA-5.3.1
             $table->text('cancellation_reason')->nullable();
             $table->foreignId('cancelled_by_user_id')
@@ -49,7 +54,7 @@ return new class extends Migration
                 ->constrained('users')
                 ->nullOnDelete()
                 ->comment('Usuario que autorizó la cancelación');
-            
+
             // Snapshot financiero acumulado en DECIMAL(12, 2)
             $table->decimal('subtotal', 12, 2)->default(0.00);
             $table->decimal('tax', 12, 2)->default(0.00);
