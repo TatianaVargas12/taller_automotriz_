@@ -4,23 +4,44 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Exceptions\NotificationDeliveryException;
+use App\Models\Client;
 use App\Models\User;
+use App\Services\Notifications\Contracts\EmailNotificationServiceInterface;
+use App\Services\Notifications\Contracts\SmsNotificationServiceInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
+use Throwable;
 
 class PasswordRecoveryService
 {
     public function __construct(
-        protected AuditService $auditService
+        protected AuditService $auditService,
+        protected EmailNotificationServiceInterface $emailService,
+        protected SmsNotificationServiceInterface $smsService
     ) {}
 
     /**
      * Recuperación de Nombre de Usuario por Correo o Teléfono.
      * Retorna mensaje neutro para evitar enumeración de usuarios.
+     * Incluye control de tiempo de espera (cooldown) y entrega efectiva por canal.
      */
     public function recoverUsername(string $channel, string $identifier, string $ip = '127.0.0.1'): array
     {
+        $cooldownKey = 'recover_username_cooldown:'.md5($identifier.'|'.$ip);
+        if (RateLimiter::tooManyAttempts($cooldownKey, 1)) {
+            $seconds = RateLimiter::availableIn($cooldownKey);
+
+            return [
+                'success' => false,
+                'message' => "Debes esperar {$seconds} segundos antes de solicitar otro recordatorio de usuario.",
+                'rate_limited' => true,
+                'cooldown' => $seconds,
+            ];
+        }
+
         $rateLimitKey = 'recover_username:'.md5($identifier.'|'.$ip);
         if (RateLimiter::tooManyAttempts($rateLimitKey, 5)) {
             $seconds = RateLimiter::availableIn($rateLimitKey);
@@ -29,20 +50,15 @@ class PasswordRecoveryService
                 'success' => false,
                 'message' => "Demasiadas solicitudes de recuperación. Inténtalo de nuevo en {$seconds} segundos.",
                 'rate_limited' => true,
+                'cooldown' => $seconds,
             ];
         }
-        RateLimiter::hit($rateLimitKey, 900); // 15 minutos de ventana
+
+        RateLimiter::hit($cooldownKey, 60); // 60 segundos de espera entre reenvíos
+        RateLimiter::hit($rateLimitKey, 900); // 15 minutos de ventana global
 
         // Búsqueda de usuario sin filtrar respuesta pública
-        $user = null;
-        if ($channel === 'email') {
-            $user = User::where('email', $identifier)->first();
-        } else {
-            // Si es teléfono, busca por relación con mecánico o por correo
-            $user = User::whereHas('mechanic', function ($q) use ($identifier) {
-                $q->where('phone', $identifier);
-            })->first();
-        }
+        $user = $this->findUserByIdentifier($channel, $identifier);
 
         if ($user) {
             $this->auditService->log(
@@ -56,31 +72,57 @@ class PasswordRecoveryService
                 ],
                 userId: $user->id
             );
+
+            try {
+                if ($channel === 'email') {
+                    $targetEmail = filter_var($identifier, FILTER_VALIDATE_EMAIL) ? $identifier : $user->email;
+                    $this->emailService->sendUsernameRecovery($targetEmail, $user->name, $user->name);
+                } else {
+                    $this->smsService->sendUsernameRecovery($identifier, $user->name);
+                }
+            } catch (NotificationDeliveryException $e) {
+                return [
+                    'success' => false,
+                    'message' => $e->getMessage(),
+                    'delivery_failed' => true,
+                ];
+            } catch (Throwable $e) {
+                Log::error("Error inesperado al enviar recordatorio de usuario: {$e->getMessage()}", ['exception' => $e]);
+
+                return [
+                    'success' => false,
+                    'message' => 'No fue posible completar el envío de la notificación en este momento. Intenta de nuevo más tarde.',
+                    'delivery_failed' => true,
+                ];
+            }
         }
 
-        $response = [
+        return [
             'success' => true,
             'message' => 'Si los datos corresponden a una cuenta registrada, te hemos enviado tu nombre de usuario al canal indicado.',
+            'cooldown_seconds' => 60,
         ];
-
-        // En entornos locales/pruebas exponemos el dato simulado para validación inmediata
-        if (config('app.debug', true) && $user) {
-            $response['debug_simulation'] = [
-                'username' => $user->name,
-                'email' => $user->email,
-                'channel' => $channel,
-            ];
-        }
-
-        return $response;
     }
 
     /**
-     * Solicitud de Restablecimiento de Contraseña (Emisión de Código SMS o Enlace por Correo).
+     * Solicitud de Restablecimiento de Contraseña (Emisión y Envío Real de Código SMS o Enlace).
      * Los códigos y tokens se almacenan EXCLUSIVAMENTE como hash SHA-256 (nunca texto plano).
+     * El código es enviado de forma efectiva al correo o teléfono del usuario.
      */
     public function requestPasswordReset(string $channel, string $identifier, string $ip = '127.0.0.1'): array
     {
+        $cooldownKey = 'pwd_reset_cooldown:'.md5($identifier.'|'.$ip);
+        if (RateLimiter::tooManyAttempts($cooldownKey, 1)) {
+            $seconds = RateLimiter::availableIn($cooldownKey);
+
+            return [
+                'success' => false,
+                'message' => "Debes esperar {$seconds} segundos antes de solicitar un nuevo código de seguridad.",
+                'rate_limited' => true,
+                'cooldown' => $seconds,
+            ];
+        }
+
         $rateLimitKey = 'pwd_reset_req:'.md5($identifier.'|'.$ip);
         if (RateLimiter::tooManyAttempts($rateLimitKey, 5)) {
             $seconds = RateLimiter::availableIn($rateLimitKey);
@@ -89,31 +131,22 @@ class PasswordRecoveryService
                 'success' => false,
                 'message' => "Has alcanzado el límite de intentos permitidos. Espera {$seconds} segundos para volver a intentarlo.",
                 'rate_limited' => true,
+                'cooldown' => $seconds,
             ];
         }
-        RateLimiter::hit($rateLimitKey, 900);
 
-        // Buscar usuario por email o nombre
-        $user = User::where('email', $identifier)
-            ->orWhere('name', $identifier)
-            ->first();
+        RateLimiter::hit($cooldownKey, 60); // 60 segundos de cooldown entre reenvíos
+        RateLimiter::hit($rateLimitKey, 900); // 15 minutos de ventana de seguridad
 
-        if (! $user && $channel === 'phone') {
-            $user = User::whereHas('mechanic', function ($q) use ($identifier) {
-                $q->where('phone', $identifier);
-            })->first();
-        }
+        // Buscar usuario por email, nombre o teléfono
+        $user = $this->findUserByIdentifier($channel, $identifier);
 
-        $plainCode = '';
         if ($user) {
-            // Invalidar tokens previos del mismo identificador
+            // Invalidar solicitudes previas del mismo identificador (un solo código activo)
             DB::table('password_reset_tokens')->where('identifier', $identifier)->delete();
 
-            // Código de 6 dígitos numéricos para SMS o token alfanumérico para email
-            $plainCode = $channel === 'phone'
-                ? (string) random_int(100000, 999999)
-                : bin2hex(random_bytes(16));
-
+            // Código numérico seguro de 6 dígitos
+            $plainCode = (string) random_int(100000, 999999);
             $hashedToken = hash('sha256', $plainCode);
 
             DB::table('password_reset_tokens')->insert([
@@ -138,22 +171,51 @@ class PasswordRecoveryService
                 ],
                 userId: $user->id
             );
+
+            // Envío efectivo por el canal solicitado
+            try {
+                if ($channel === 'email') {
+                    $targetEmail = filter_var($identifier, FILTER_VALIDATE_EMAIL) ? $identifier : $user->email;
+                    $this->emailService->sendPasswordResetCode(
+                        toEmail: $targetEmail,
+                        code: $plainCode,
+                        recipientName: $user->name,
+                        expiresInMinutes: 15
+                    );
+                } else {
+                    $this->smsService->sendPasswordResetCode(
+                        toPhone: $identifier,
+                        code: $plainCode,
+                        expiresInMinutes: 15
+                    );
+                }
+            } catch (NotificationDeliveryException $e) {
+                // Eliminar token si falló el envío para no dejar códigos huérfanos
+                DB::table('password_reset_tokens')->where('identifier', $identifier)->delete();
+
+                return [
+                    'success' => false,
+                    'message' => $e->getMessage(),
+                    'delivery_failed' => true,
+                ];
+            } catch (Throwable $e) {
+                DB::table('password_reset_tokens')->where('identifier', $identifier)->delete();
+                Log::error("Error inesperado en despacho de código: {$e->getMessage()}", ['exception' => $e]);
+
+                return [
+                    'success' => false,
+                    'message' => 'No fue posible entregar el código de verificación por el canal seleccionado. Por favor intenta más tarde.',
+                    'delivery_failed' => true,
+                ];
+            }
         }
 
-        $response = [
+        // Respuesta estrictamente neutral para mitigar enumeración de usuarios
+        return [
             'success' => true,
             'message' => 'Si los datos corresponden a una cuenta registrada, hemos enviado las instrucciones de restablecimiento al canal indicado.',
+            'cooldown_seconds' => 60,
         ];
-
-        if (config('app.debug', true) && $plainCode) {
-            $response['debug_simulation'] = [
-                'code_or_token' => $plainCode,
-                'expires_in_minutes' => 15,
-                'channel' => $channel,
-            ];
-        }
-
-        return $response;
     }
 
     /**
@@ -162,9 +224,13 @@ class PasswordRecoveryService
      */
     public function verifyCode(string $identifier, string $code): array
     {
+        $cleanCode = trim($code);
+
         $record = DB::table('password_reset_tokens')
             ->where('identifier', $identifier)
+            ->where('type', 'password')
             ->where('expires_at', '>', now())
+            ->orderByDesc('id')
             ->first();
 
         if (! $record) {
@@ -179,14 +245,23 @@ class PasswordRecoveryService
 
             return [
                 'valid' => false,
-                'message' => 'Se ha excedido el límite de intentos fallidos. Solicita un nuevo código.',
+                'message' => 'Se ha excedido el límite de intentos fallidos. Solicita un nuevo código por motivos de seguridad.',
             ];
         }
 
-        $hashedInput = hash('sha256', $code);
+        $hashedInput = hash('sha256', $cleanCode);
         if (! hash_equals($record->token, $hashedInput)) {
             DB::table('password_reset_tokens')->where('id', $record->id)->increment('attempts');
-            $remaining = 4 - $record->attempts;
+            $remaining = 4 - (int) $record->attempts;
+
+            if ($remaining <= 0) {
+                DB::table('password_reset_tokens')->where('id', $record->id)->delete();
+
+                return [
+                    'valid' => false,
+                    'message' => 'Has alcanzado el límite de intentos permitidos. Por motivos de seguridad solicita un nuevo código.',
+                ];
+            }
 
             return [
                 'valid' => false,
@@ -194,7 +269,7 @@ class PasswordRecoveryService
             ];
         }
 
-        // Generar token temporal de autorización de reseteo (válido por 10 minutos)
+        // Generar token temporal de autorización de reseteo de un solo uso (válido por 10 minutos)
         $sessionAuthToken = bin2hex(random_bytes(24));
         DB::table('password_reset_tokens')->where('id', $record->id)->update([
             'token' => hash('sha256', $sessionAuthToken),
@@ -219,6 +294,7 @@ class PasswordRecoveryService
         $record = DB::table('password_reset_tokens')
             ->where('identifier', $identifier)
             ->where('token', $hashedToken)
+            ->where('type', 'authorized_reset')
             ->where('expires_at', '>', now())
             ->first();
 
@@ -229,15 +305,7 @@ class PasswordRecoveryService
             ];
         }
 
-        $user = User::where('email', $identifier)
-            ->orWhere('name', $identifier)
-            ->first();
-
-        if (! $user) {
-            $user = User::whereHas('mechanic', function ($q) use ($identifier) {
-                $q->where('phone', $identifier);
-            })->first();
-        }
+        $user = $this->findUserByIdentifier($record->channel, $identifier);
 
         if (! $user) {
             DB::table('password_reset_tokens')->where('id', $record->id)->delete();
@@ -271,5 +339,48 @@ class PasswordRecoveryService
             'success' => true,
             'message' => 'Tu contraseña ha sido restablecida exitosamente. Ya puedes iniciar sesión con tu nueva clave.',
         ];
+    }
+
+    /**
+     * Búsqueda polimórfica de usuario por email, nombre o teléfono móvil.
+     */
+    protected function findUserByIdentifier(string $channel, string $identifier): ?User
+    {
+        $cleanInput = trim($identifier);
+
+        // Búsqueda directa por email o nombre de usuario
+        $user = User::where('email', $cleanInput)
+            ->orWhere('name', $cleanInput)
+            ->first();
+
+        if ($user) {
+            return $user;
+        }
+
+        // Búsqueda por teléfono si aplica
+        if ($channel === 'phone' || preg_match('/^\+?[0-9\s\-()]{7,20}$/', $cleanInput)) {
+            $digitsOnly = preg_replace('/\D/', '', $cleanInput);
+
+            // 1. Mecánico asociado a usuario
+            $mechanicUser = User::whereHas('mechanic', function ($q) use ($cleanInput, $digitsOnly) {
+                $q->where('phone', $cleanInput)
+                    ->orWhereRaw("REPLACE(REPLACE(REPLACE(phone, ' ', ''), '-', ''), '+', '') LIKE ?", ["%{$digitsOnly}%"]);
+            })->first();
+
+            if ($mechanicUser) {
+                return $mechanicUser;
+            }
+
+            // 2. Cliente registrado con email de usuario
+            $client = Client::where('phone', $cleanInput)
+                ->orWhereRaw("REPLACE(REPLACE(REPLACE(phone, ' ', ''), '-', ''), '+', '') LIKE ?", ["%{$digitsOnly}%"])
+                ->first();
+
+            if ($client && ! empty($client->email)) {
+                return User::where('email', $client->email)->first();
+            }
+        }
+
+        return null;
     }
 }

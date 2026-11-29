@@ -50,11 +50,12 @@ export const RecoveryView: React.FC<RecoveryViewProps> = ({
 
   // OTP Verification state
   const [inputCode, setInputCode] = useState('');
-  const [generatedCode, setGeneratedCode] = useState('');
   const [sessionToken, setSessionToken] = useState('');
   const [timeLeft, setTimeLeft] = useState(900); // 15:00 min
-  const [attemptsLeft, setAttemptsLeft] = useState(3);
+  const [attemptsLeft, setAttemptsLeft] = useState(5);
   const [timerActive, setTimerActive] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
 
   // New password state
   const [newPassword, setNewPassword] = useState('');
@@ -62,6 +63,27 @@ export const RecoveryView: React.FC<RecoveryViewProps> = ({
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [demoFoundAccount, setDemoFoundAccount] = useState<UserAccount | null>(null);
+
+  // Helper para construir la URL base de la API
+  const getApiUrl = (endpoint: string) => {
+    if (window.location.port === '3000') {
+      return `http://localhost:8000/api/v1${endpoint}`;
+    }
+    const pathname = window.location.pathname;
+    if (pathname.includes('/taller_automotriz_')) {
+      return `/taller_automotriz_/api/v1${endpoint}`;
+    }
+    return `/api/v1${endpoint}`;
+  };
+
+  // Cooldown timer for resend code
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const interval = setInterval(() => {
+      setResendCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [resendCooldown]);
 
   // Countdown timer for code verification
   useEffect(() => {
@@ -103,7 +125,7 @@ export const RecoveryView: React.FC<RecoveryViewProps> = ({
   };
 
   // Step 3: Submit identifier
-  const handleSubmitIdentifier = (e: React.FormEvent) => {
+  const handleSubmitIdentifier = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
     setInfoMsg('');
@@ -128,46 +150,56 @@ export const RecoveryView: React.FC<RecoveryViewProps> = ({
       return;
     }
 
-    // Local look up in accounts for simulation
-    const matchedAccount = accounts.find((a) => {
-      const aEmail = (a.email || '').toLowerCase();
-      const aPhone = (a.phone || '').replace(/[\s-]/g, '');
-      const inputNorm = cleanInput.replace(/[\s-]/g, '').toLowerCase();
+    setLoading(true);
 
-      if (channel === 'email') {
-        return aEmail === inputNorm;
+    try {
+      if (recType === 'username') {
+        const res = await fetch(getApiUrl('/auth/recovery/username'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ channel, identifier: cleanInput }),
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          setErrorMsg(data.message || 'No fue posible completar la solicitud. Intenta más tarde.');
+          setLoading(false);
+          return;
+        }
+
+        setInfoMsg(data.message || 'Hemos enviado tu nombre de usuario al canal indicado.');
+        setResendCooldown(data.data?.cooldown_seconds || 60);
+        setStep('username_sent');
       } else {
-        return aPhone.includes(inputNorm) || inputNorm.includes(aPhone);
-      }
-    });
+        const res = await fetch(getApiUrl('/auth/recovery/password/request'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ channel, identifier: cleanInput }),
+        });
+        const data = await res.json();
 
-    if (recType === 'username') {
-      if (matchedAccount) {
-        setDemoFoundAccount(matchedAccount);
-        setInfoMsg(`[Simulación Demo] Tu nombre de usuario es: @${matchedAccount.username || matchedAccount.name.toLowerCase().replace(/\s+/g, '.')}`);
-      } else {
-        setDemoFoundAccount(null);
-      }
-      setStep('username_sent');
-    } else {
-      // Password reset: generate 6 digit OTP or link token
-      const code = Math.floor(100000 + Math.random() * 900000).toString();
-      setGeneratedCode(code);
-      setSessionToken('tok_' + Math.random().toString(36).substring(2, 12));
-      setTimeLeft(900);
-      setTimerActive(true);
-      setAttemptsLeft(3);
+        if (!res.ok) {
+          setErrorMsg(data.message || 'No fue posible enviar el código de recuperación.');
+          setLoading(false);
+          return;
+        }
 
-      if (matchedAccount) {
-        setDemoFoundAccount(matchedAccount);
+        setTimeLeft(900);
+        setTimerActive(true);
+        setAttemptsLeft(5);
+        setResendCooldown(data.data?.cooldown_seconds || 60);
+        setInfoMsg(data.message || 'Código de seguridad emitido y enviado al destino.');
+        setStep('password_verify_code');
       }
-
-      setStep('password_verify_code');
+    } catch (err) {
+      setErrorMsg('Error de comunicación con el servidor. Verifica tu conexión e intenta de nuevo.');
+    } finally {
+      setLoading(false);
     }
   };
 
   // Step 4: Verify code
-  const handleVerifyCode = (e: React.FormEvent) => {
+  const handleVerifyCode = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
 
@@ -178,34 +210,71 @@ export const RecoveryView: React.FC<RecoveryViewProps> = ({
 
     const cleanCode = inputCode.trim();
     if (!cleanCode || cleanCode.length !== 6) {
-      setErrorMsg('Debes ingresar el código de 6 dígitos que enviamos.');
+      setErrorMsg('Debes ingresar el código numérico de 6 dígitos que enviamos.');
       return;
     }
 
-    if (cleanCode === generatedCode || cleanCode === '123456') {
+    setLoading(true);
+
+    try {
+      const res = await fetch(getApiUrl('/auth/recovery/password/verify-code'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ identifier: identifier.trim(), code: cleanCode }),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        setErrorMsg(data.message || 'Código de seguridad incorrecto o expirado.');
+        setAttemptsLeft((prev) => Math.max(0, prev - 1));
+        setLoading(false);
+        return;
+      }
+
+      setSessionToken(data.data?.reset_token || '');
       setTimerActive(false);
       setStep('password_new_password');
-    } else {
-      const remaining = attemptsLeft - 1;
-      setAttemptsLeft(remaining);
-      if (remaining <= 0) {
-        setTimerActive(false);
-        setErrorMsg('Has superado el límite de intentos permitidos. Por motivos de seguridad, solicita un nuevo código.');
-      } else {
-        setErrorMsg(`Código incorrecto. Te quedan ${remaining} intento(s).`);
-      }
+    } catch (err) {
+      setErrorMsg('Error al conectar con el servidor para validar el código.');
+    } finally {
+      setLoading(false);
     }
   };
 
-  const handleResendCode = () => {
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
-    setGeneratedCode(code);
-    setTimeLeft(900);
-    setTimerActive(true);
-    setAttemptsLeft(3);
-    setInputCode('');
+  const handleResendCode = async () => {
+    if (resendCooldown > 0 || loading) return;
     setErrorMsg('');
-    setInfoMsg(`Se ha generado un nuevo código de seguridad.`);
+    setInfoMsg('');
+    setLoading(true);
+
+    try {
+      const res = await fetch(getApiUrl('/auth/recovery/password/request'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ channel, identifier: identifier.trim() }),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        setErrorMsg(data.message || 'No fue posible reenviar el código.');
+        if (data.cooldown) {
+          setResendCooldown(data.cooldown);
+        }
+        setLoading(false);
+        return;
+      }
+
+      setTimeLeft(900);
+      setTimerActive(true);
+      setAttemptsLeft(5);
+      setInputCode('');
+      setResendCooldown(data.data?.cooldown_seconds || 60);
+      setInfoMsg(data.message || 'Se ha enviado un nuevo código de seguridad a tu destino.');
+    } catch (err) {
+      setErrorMsg('Error de conexión al solicitar el reenvío.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   // Password complexity checks
@@ -217,7 +286,7 @@ export const RecoveryView: React.FC<RecoveryViewProps> = ({
   const isPasswordValid = hasMinLength && hasUpper && hasNumber && hasSpecial && passwordsMatch;
 
   // Step 5: Save new password
-  const handleSaveNewPassword = (e: React.FormEvent) => {
+  const handleSaveNewPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
 
@@ -226,12 +295,37 @@ export const RecoveryView: React.FC<RecoveryViewProps> = ({
       return;
     }
 
-    if (onPasswordResetSuccess) {
-      const targetId = demoFoundAccount?.email || identifier;
-      onPasswordResetSuccess(targetId, newPassword);
-    }
+    setLoading(true);
 
-    setStep('password_success');
+    try {
+      const res = await fetch(getApiUrl('/auth/recovery/password/reset'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          identifier: identifier.trim(),
+          reset_token: sessionToken,
+          password: newPassword,
+          password_confirmation: confirmPassword,
+        }),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        setErrorMsg(data.message || 'Error al restablecer la contraseña.');
+        setLoading(false);
+        return;
+      }
+
+      if (onPasswordResetSuccess) {
+        onPasswordResetSuccess(identifier.trim(), newPassword);
+      }
+
+      setStep('password_success');
+    } catch (err) {
+      setErrorMsg('Error de conexión al guardar la nueva contraseña.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -657,40 +751,32 @@ export const RecoveryView: React.FC<RecoveryViewProps> = ({
                     <span>Intentos restantes: <strong>{attemptsLeft}</strong></span>
                     <button
                       type="button"
+                      disabled={resendCooldown > 0 || loading}
                       onClick={handleResendCode}
-                      className="text-[#be401f] hover:underline font-semibold cursor-pointer"
+                      className={`font-semibold cursor-pointer ${
+                        resendCooldown > 0 ? 'text-[#a8aba0] cursor-not-allowed' : 'text-[#be401f] hover:underline'
+                      }`}
                     >
-                      Reenviar código
+                      {resendCooldown > 0 ? `Reenviar código (${resendCooldown}s)` : 'Reenviar código'}
                     </button>
                   </div>
                 </div>
 
-                {/* Tarjeta de simulación demo */}
-                {generatedCode && (
-                  <div className="p-3 bg-[#e8f5e9] border border-[#a5d6a7] text-xs flex items-center justify-between">
-                    <div>
-                      <span className="font-bold text-[#2e7d32] uppercase text-[10px] block">
-                        [Simulación SMS / Email de prueba]
-                      </span>
-                      <span className="text-[#1b5e20]">
-                        Código generado: <strong className="font-mono text-sm">{generatedCode}</strong>
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setInputCode(generatedCode)}
-                      className="bg-[#2e7d32] hover:bg-[#1b5e20] text-white px-3 py-1 font-semibold rounded-xs cursor-pointer text-[11px]"
-                    >
-                      Rellenar código ⚡
-                    </button>
+                {/* Notificación de envío real */}
+                <div className="p-3.5 bg-[#fbfaf6] border border-[#d4d3c9] text-xs flex items-start gap-2.5">
+                  <ShieldCheck className="w-4 h-4 text-[#2e7d32] shrink-0 mt-0.5" />
+                  <div className="text-[#42463d]">
+                    <span className="font-semibold block text-[#242720]">Código enviado efectivamente</span>
+                    Revisa tu {channel === 'email' ? 'bandeja de entrada o spam' : 'teléfono móvil vía SMS'} para obtener el código de 6 dígitos emitido.
                   </div>
-                )}
+                </div>
 
                 <button
                   type="submit"
-                  className="w-full h-[54px] bg-[#be401f] hover:bg-[#a63417] text-white font-semibold text-[15px] px-6 flex items-center justify-between transition-colors cursor-pointer rounded-full shadow-sm"
+                  disabled={loading}
+                  className="w-full h-[54px] bg-[#be401f] hover:bg-[#a63417] disabled:opacity-50 text-white font-semibold text-[15px] px-6 flex items-center justify-between transition-colors cursor-pointer rounded-full shadow-sm"
                 >
-                  <span>Verificar Código</span>
+                  <span>{loading ? 'Verificando...' : 'Verificar Código'}</span>
                   <span>→</span>
                 </button>
               </form>

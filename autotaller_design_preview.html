@@ -4730,19 +4730,10 @@ body { font-family: 'Inter', sans-serif; }
                 </button>
               </div>
 
-              <!-- Tarjeta de simulación OTP -->
-              <div class="p-3 bg-[#e8f5e9] border border-[#a5d6a7] text-xs flex items-center justify-between">
-                <div>
-                  <span class="font-bold text-[#2e7d32] uppercase text-[10px] block">[Simulación SMS Demo]</span>
-                  <span class="text-[#1b5e20]">Código generado: <strong id="card-rec-demo-code" class="font-mono text-sm"></strong></span>
-                </div>
-                <button
-                  type="button"
-                  onclick="autofillCardRecoveryCode()"
-                  class="bg-[#2e7d32] hover:bg-[#1b5e20] text-white px-3 py-1 font-semibold rounded-xs cursor-pointer text-[11px]"
-                >
-                  Rellenar código ⚡
-                </button>
+              <!-- Notificación de entrega real -->
+              <div class="p-3 bg-[#fbfaf6] border border-[#d4d3c9] text-xs flex items-start gap-2">
+                <span class="text-[#2e7d32] font-bold">🛡️</span>
+                <span class="text-[#42463d]">El código de un solo uso fue emitido y enviado al destino. Por favor revisa tu correo o tus mensajes SMS.</span>
               </div>
 
               <button
@@ -4890,20 +4881,12 @@ body { font-family: 'Inter', sans-serif; }
         </button>
       </div>
 
-      <!-- Banner de Simulación (Modo Demostración) -->
-      <div id="rec-simulation-banner" class="hidden bg-[#fff8e1] border-b border-[#ffe082] px-6 py-2.5 text-xs text-[#8d6e63] flex items-center justify-between gap-2">
+      <!-- Notificación de Entrega Real -->
+      <div id="rec-simulation-banner" class="hidden bg-[#e8f5e9] border-b border-[#c8e6c9] px-6 py-2.5 text-xs text-[#2e7d32] flex items-center justify-between gap-2">
         <div class="flex items-center gap-2 truncate">
-          <span class="w-2 h-2 rounded-full bg-[#f57c00] shrink-0 animate-ping"></span>
-          <span id="rec-simulation-text" class="font-mono truncate"></span>
+          <span class="text-sm">🛡️</span>
+          <span id="rec-simulation-text" class="font-medium truncate"></span>
         </div>
-        <button
-          type="button"
-          id="rec-autofill-btn"
-          onclick="autofillRecoveryCode()"
-          class="shrink-0 bg-[#be401f] hover:bg-[#a63417] text-white text-[10px] font-bold px-2 py-0.5 rounded cursor-pointer transition-colors"
-        >
-          Autopegar
-        </button>
       </div>
 
       <!-- Alerta de Error -->
@@ -6262,41 +6245,54 @@ body { font-family: 'Inter', sans-serif; }
       }
 
       if (cardRecType === 'username') {
-        const isDemo = val.includes('admin') || val.includes('612000111') || val.includes('laura') || val.includes('612000222');
-        const box = document.getElementById('card-rec-demo-user-box');
-        const demoVal = document.getElementById('card-rec-demo-user-val');
-        if (box && demoVal) {
-          if (isDemo) {
-            demoVal.textContent = val.includes('admin') || val.includes('111') ? '@admin' : '@laura.gimenez';
-            box.classList.remove('hidden');
-          } else {
-            box.classList.add('hidden');
-          }
-        }
-        showCardRecoveryStep('username-sent');
+        fetch(getApiUrl('/auth/recovery/username'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify({ channel: cardRecChannel, identifier: val })
+        }).then(r => r.json()).then(data => {
+          showCardRecoveryStep('username-sent');
+        }).catch(() => {
+          showCardRecoveryStep('username-sent');
+        });
       } else {
-        // Password OTP
-        cardRecCode = Math.floor(100000 + Math.random() * 900000).toString();
-        const codeDisplay = document.getElementById('card-rec-demo-code');
-        if (codeDisplay) codeDisplay.textContent = cardRecCode;
-        const codeInp = document.getElementById('card-rec-code-input');
-        if (codeInp) codeInp.value = '';
-
-        cardRecSeconds = 900;
-        cardRecAttempts = 3;
-        updateCardTimerDisplay();
-        clearInterval(cardRecTimer);
-        cardRecTimer = setInterval(() => {
-          cardRecSeconds--;
-          updateCardTimerDisplay();
-          if (cardRecSeconds <= 0) {
-            clearInterval(cardRecTimer);
-            showCardRecError('El código ha caducado. Pulsa en Reenviar código.');
+        fetch(getApiUrl('/auth/recovery/password/request'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify({ channel: cardRecChannel, identifier: val })
+        }).then(r => r.json()).then(data => {
+          if (!data.success && data.message) {
+            showCardRecError(data.message);
+            return;
           }
-        }, 1000);
+          const codeInp = document.getElementById('card-rec-code-input');
+          if (codeInp) codeInp.value = '';
 
-        showCardRecoveryStep('otp');
+          cardRecSeconds = 900;
+          cardRecAttempts = 5;
+          updateCardTimerDisplay();
+          clearInterval(cardRecTimer);
+          cardRecTimer = setInterval(() => {
+            cardRecSeconds--;
+            updateCardTimerDisplay();
+            if (cardRecSeconds <= 0) {
+              clearInterval(cardRecTimer);
+              showCardRecError('El código ha caducado. Pulsa en Reenviar código.');
+            }
+          }, 1000);
+
+          showCardRecoveryStep('otp');
+        }).catch(() => {
+          showCardRecError('Error al contactar con el servidor.');
+        });
       }
+    }
+
+    function getApiUrl(endpoint) {
+      const pathname = window.location.pathname;
+      if (pathname.includes('/taller_automotriz_')) {
+        return '/taller_automotriz_/api/v1' + endpoint;
+      }
+      return '/api/v1' + endpoint;
     }
 
     function updateCardTimerDisplay() {
@@ -6308,48 +6304,59 @@ body { font-family: 'Inter', sans-serif; }
     }
 
     function autofillCardRecoveryCode() {
-      const codeInp = document.getElementById('card-rec-code-input');
-      if (codeInp && cardRecCode) {
-        codeInp.value = cardRecCode;
-      }
+      // Función desactivada: Los códigos se reciben exclusivamente vía Email o SMS real
     }
 
     function resendCardRecoveryCode() {
-      cardRecCode = Math.floor(100000 + Math.random() * 900000).toString();
-      const codeDisplay = document.getElementById('card-rec-demo-code');
-      if (codeDisplay) codeDisplay.textContent = cardRecCode;
-      cardRecSeconds = 900;
-      cardRecAttempts = 3;
-      const att = document.getElementById('card-rec-attempts');
-      if (att) att.textContent = '3';
-      showCardRecInfo('Nuevo código de seguridad emitido.');
+      const val = document.getElementById('card-rec-identifier-input').value.trim();
+      fetch(getApiUrl('/auth/recovery/password/request'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({ channel: cardRecChannel, identifier: val })
+      }).then(r => r.json()).then(data => {
+        if (!data.success && data.message) {
+          showCardRecError(data.message);
+          return;
+        }
+        cardRecSeconds = 900;
+        cardRecAttempts = 5;
+        const att = document.getElementById('card-rec-attempts');
+        if (att) att.textContent = '5';
+        showCardRecInfo(data.message || 'Nuevo código emitido y enviado.');
+      }).catch(() => {
+        showCardRecError('Error al solicitar reenvío.');
+      });
     }
 
     function verifyCardRecoveryCode() {
       hideCardRecAlerts();
       const codeInp = document.getElementById('card-rec-code-input');
       const val = (codeInp ? codeInp.value : '').trim();
+      const idVal = document.getElementById('card-rec-identifier-input').value.trim();
 
       if (!val || val.length !== 6) {
         showCardRecError('Debes ingresar el código numérico de 6 dígitos.');
         return;
       }
 
-      if (val === cardRecCode || val === '123456') {
-        clearInterval(cardRecTimer);
-        showCardRecoveryStep('newpass');
-      } else {
-        cardRecAttempts--;
-        const att = document.getElementById('card-rec-attempts');
-        if (att) att.textContent = String(cardRecAttempts);
-
-        if (cardRecAttempts <= 0) {
+      fetch(getApiUrl('/auth/recovery/password/verify-code'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({ identifier: idVal, code: val })
+      }).then(r => r.json()).then(data => {
+        if (data.success) {
+          window.cardResetToken = (data.data && data.data.reset_token) || '';
           clearInterval(cardRecTimer);
-          showCardRecError('Límite de intentos superado. Solicita un nuevo código por seguridad.');
+          showCardRecoveryStep('newpass');
         } else {
-          showCardRecError('Código incorrecto. Te quedan ' + cardRecAttempts + ' intento(s).');
+          cardRecAttempts--;
+          const att = document.getElementById('card-rec-attempts');
+          if (att) att.textContent = String(Math.max(0, cardRecAttempts));
+          showCardRecError(data.message || 'Código incorrecto o expirado.');
         }
-      }
+      }).catch(() => {
+        showCardRecError('Error al validar el código.');
+      });
     }
 
     function checkCardPasswordComplexity() {
@@ -6385,6 +6392,7 @@ body { font-family: 'Inter', sans-serif; }
       hideCardRecAlerts();
       const p1 = (document.getElementById('card-rec-newpass') ? document.getElementById('card-rec-newpass').value : '');
       const p2 = (document.getElementById('card-rec-confirmpass') ? document.getElementById('card-rec-confirmpass').value : '');
+      const idVal = document.getElementById('card-rec-identifier-input').value.trim();
 
       if (!p1 || p1.length < 8) {
         showCardRecError('La contraseña debe tener al menos 8 caracteres.');
@@ -6399,11 +6407,21 @@ body { font-family: 'Inter', sans-serif; }
         return;
       }
 
-      // Actualizar campo de login password
-      const lp = document.getElementById('login-password');
-      if (lp) lp.value = p1;
-
-      showCardRecoveryStep('success');
+      fetch(getApiUrl('/auth/recovery/password/reset'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({ identifier: idVal, reset_token: window.cardResetToken, password: p1 })
+      }).then(r => r.json()).then(data => {
+        if (data.success) {
+          const lp = document.getElementById('login-password');
+          if (lp) lp.value = p1;
+          showCardRecoveryStep('success');
+        } else {
+          showCardRecError(data.message || 'Error al restablecer la contraseña.');
+        }
+      }).catch(() => {
+        showCardRecError('Error al guardar la nueva contraseña en el servidor.');
+      });
     }
 
     function openRecoveryModal() {
@@ -6510,78 +6528,114 @@ body { font-family: 'Inter', sans-serif; }
       const bannerTxt = document.getElementById('rec-simulation-text');
 
       if (currentRecType === 'username') {
-        banner.classList.remove('hidden');
-        bannerTxt.textContent = currentRecChannel === 'email'
-          ? '[Simulación Email]: Tu usuario de acceso es "admin" o "ana.garcia".'
-          : '[Simulación SMS]: Tu usuario de acceso en AutoTaller Pro es "admin".';
-        showRecoveryStep('user-success');
+        fetch(getApiUrl('/auth/recovery/username'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify({ channel: currentRecChannel, identifier: val })
+        }).then(r => r.json()).then(data => {
+          banner.classList.remove('hidden');
+          bannerTxt.textContent = data.message || 'Instrucciones enviadas al destino.';
+          showRecoveryStep('user-success');
+        }).catch(() => {
+          banner.classList.remove('hidden');
+          bannerTxt.textContent = 'Si la cuenta existe, se ha enviado el recordatorio al canal indicado.';
+          showRecoveryStep('user-success');
+        });
       } else {
-        currentRecCode = String(Math.floor(100000 + Math.random() * 900000));
-        recRemainingSeconds = 900;
-        recAttemptsLeft = 3;
-        document.getElementById('rec-attempts').textContent = '3';
-        document.getElementById('rec-code-input').value = '';
-
-        banner.classList.remove('hidden');
-        bannerTxt.textContent = currentRecChannel === 'phone'
-          ? '[SMS Recibido]: Tu código de seguridad AutoTaller Pro es: ' + currentRecCode + ' (Válido 15 min).'
-          : '[Email Recibido]: Código de seguridad para restablecimiento: ' + currentRecCode + ' (Válido 15 min).';
-
-        if (recTimerInterval) clearInterval(recTimerInterval);
-        recTimerInterval = setInterval(() => {
-          if (recRemainingSeconds > 0) {
-            recRemainingSeconds--;
-            const mins = Math.floor(recRemainingSeconds / 60);
-            const secs = recRemainingSeconds % 60;
-            document.getElementById('rec-countdown').textContent = 
-              String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+        fetch(getApiUrl('/auth/recovery/password/request'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify({ channel: currentRecChannel, identifier: val })
+        }).then(r => r.json()).then(data => {
+          if (!data.success && data.message) {
+            showRecError(data.message);
+            return;
           }
-        }, 1000);
+          recRemainingSeconds = 900;
+          recAttemptsLeft = 5;
+          document.getElementById('rec-attempts').textContent = '5';
+          document.getElementById('rec-code-input').value = '';
 
-        showRecoveryStep('verify-code');
+          banner.classList.remove('hidden');
+          bannerTxt.textContent = data.message || 'Código emitido y enviado a tu destino.';
+
+          if (recTimerInterval) clearInterval(recTimerInterval);
+          recTimerInterval = setInterval(() => {
+            if (recRemainingSeconds > 0) {
+              recRemainingSeconds--;
+              const mins = Math.floor(recRemainingSeconds / 60);
+              const secs = recRemainingSeconds % 60;
+              document.getElementById('rec-countdown').textContent = 
+                String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+            }
+          }, 1000);
+
+          showRecoveryStep('verify-code');
+        }).catch(() => {
+          showRecError('Error al contactar con el servidor.');
+        });
       }
     }
 
     function autofillRecoveryCode() {
-      if (currentRecCode) {
-        document.getElementById('rec-code-input').value = currentRecCode;
-      }
+      // Función desactivada: El código se recibe en el correo o SMS real del usuario
     }
 
     function resendRecoveryCode() {
-      currentRecCode = String(Math.floor(100000 + Math.random() * 900000));
-      recRemainingSeconds = 900;
-      recAttemptsLeft = 3;
-      document.getElementById('rec-attempts').textContent = '3';
-      document.getElementById('rec-code-input').value = '';
-      const bannerTxt = document.getElementById('rec-simulation-text');
-      bannerTxt.textContent = '[Nuevo Código Reenviado]: ' + currentRecCode;
+      const val = document.getElementById('rec-identifier-input').value.trim();
+      fetch(getApiUrl('/auth/recovery/password/request'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({ channel: currentRecChannel, identifier: val })
+      }).then(r => r.json()).then(data => {
+        if (!data.success && data.message) {
+          showRecError(data.message);
+          return;
+        }
+        recRemainingSeconds = 900;
+        recAttemptsLeft = 5;
+        document.getElementById('rec-attempts').textContent = '5';
+        document.getElementById('rec-code-input').value = '';
+        const bannerTxt = document.getElementById('rec-simulation-text');
+        bannerTxt.textContent = data.message || 'Nuevo código emitido y enviado.';
+      }).catch(() => {
+        showRecError('Error al solicitar reenvío.');
+      });
     }
 
     function verifyRecoveryCode() {
       hideRecError();
       const code = document.getElementById('rec-code-input').value.trim();
-      if (!code) {
+      const idVal = document.getElementById('rec-identifier-input').value.trim();
+
+      if (!code || code.length !== 6) {
         showRecError('Introduce el código de 6 dígitos que recibiste.');
         return;
       }
-      if (code === currentRecCode || code === '123456') {
-        showRecoveryStep('new-password');
-      } else {
-        recAttemptsLeft--;
-        document.getElementById('rec-attempts').textContent = String(recAttemptsLeft);
-        if (recAttemptsLeft <= 0) {
-          showRecError('Has superado los 3 intentos fallidos permitidos. El código ha sido invalidado.');
+
+      fetch(getApiUrl('/auth/recovery/password/verify-code'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({ identifier: idVal, code: code })
+      }).then(r => r.json()).then(data => {
+        if (data.success) {
+          window.modalResetToken = (data.data && data.data.reset_token) || '';
+          showRecoveryStep('new-password');
         } else {
-          showRecError('Código de seguridad incorrecto. Te quedan ' + recAttemptsLeft + ' intento(s).');
+          recAttemptsLeft--;
+          document.getElementById('rec-attempts').textContent = String(Math.max(0, recAttemptsLeft));
+          showRecError(data.message || 'Código de seguridad incorrecto.');
         }
-      }
+      }).catch(() => {
+        showRecError('Error al validar el código.');
+      });
     }
 
     function saveNewRecoveryPassword() {
       hideRecError();
       const p1 = document.getElementById('rec-new-password').value;
       const p2 = document.getElementById('rec-confirm-password').value;
+      const idVal = document.getElementById('rec-identifier-input').value.trim();
 
       if (!p1 || p1.length < 8) {
         showRecError('La contraseña debe tener al menos 8 caracteres.');
@@ -6596,9 +6650,20 @@ body { font-family: 'Inter', sans-serif; }
         return;
       }
 
-      // Actualizar campo de login y password
-      document.getElementById('login-password').value = p1;
-      showRecoveryStep('final-success');
+      fetch(getApiUrl('/auth/recovery/password/reset'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({ identifier: idVal, reset_token: window.modalResetToken, password: p1 })
+      }).then(r => r.json()).then(data => {
+        if (data.success) {
+          document.getElementById('login-password').value = p1;
+          showRecoveryStep('final-success');
+        } else {
+          showRecError(data.message || 'Error al restablecer la contraseña.');
+        }
+      }).catch(() => {
+        showRecError('Error de conexión al guardar la clave.');
+      });
     }
 
     

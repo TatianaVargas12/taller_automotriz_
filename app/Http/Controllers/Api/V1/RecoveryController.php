@@ -33,14 +33,18 @@ class RecoveryController extends BaseApiController
             return $this->error($result['message'], Response::HTTP_TOO_MANY_REQUESTS);
         }
 
+        if (! empty($result['delivery_failed'])) {
+            return $this->error($result['message'], Response::HTTP_SERVICE_UNAVAILABLE);
+        }
+
         return $this->success(
-            data: $result['debug_simulation'] ?? null,
+            data: ['cooldown_seconds' => $result['cooldown_seconds'] ?? 60],
             message: $result['message']
         );
     }
 
     /**
-     * Solicitud de Restablecimiento de Contraseña (Genera código SMS o enlace).
+     * Solicitud de Restablecimiento de Contraseña (Emisión y Envío Real de Código SMS o Enlace).
      */
     public function requestPasswordReset(RequestPasswordResetRequest $request): JsonResponse
     {
@@ -54,8 +58,12 @@ class RecoveryController extends BaseApiController
             return $this->error($result['message'], Response::HTTP_TOO_MANY_REQUESTS);
         }
 
+        if (! empty($result['delivery_failed'])) {
+            return $this->error($result['message'], Response::HTTP_SERVICE_UNAVAILABLE);
+        }
+
         return $this->success(
-            data: $result['debug_simulation'] ?? null,
+            data: ['cooldown_seconds' => $result['cooldown_seconds'] ?? 60],
             message: $result['message']
         );
     }

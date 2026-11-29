@@ -144,11 +144,27 @@ if ($uri === '/api/v1/auth/recovery/username' && $method === 'POST') {
     $identifier = trim($input['identifier'] ?? '');
     $channel = trim($input['channel'] ?? 'email');
 
+    $db = getDbConnection();
+    if ($db && $identifier) {
+        $stmt = $db->prepare('SELECT name, email FROM users WHERE email = :id OR name = :id LIMIT 1');
+        $stmt->execute(['id' => $identifier]);
+        $user = $stmt->fetch();
+
+        if ($user) {
+            $msg = "AutoTaller Pro: Tu nombre de usuario registrado es: {$user['name']}.";
+            if ($channel === 'email') {
+                @mail($user['email'], 'AutoTaller Pro - Recordatorio de Usuario', $msg, "From: soporte@autotaller.pro\r\nContent-Type: text/plain; charset=UTF-8");
+            } else {
+                error_log("SMS Dispatch [To: {$identifier}]: {$msg}");
+            }
+        }
+    }
+
     // Mensaje neutro anti-enumeración de usuarios
     echo json_encode([
+        'success' => true,
         'message' => 'Si los datos coinciden con una cuenta registrada, se enviará el nombre de usuario al canal indicado.',
-        'channel' => $channel,
-        'simulated_user' => strpos($identifier, 'admin') !== false ? '@admin' : '@laura.gimenez',
+        'cooldown_seconds' => 60,
     ]);
     exit;
 }
@@ -156,22 +172,55 @@ if ($uri === '/api/v1/auth/recovery/username' && $method === 'POST') {
 // 4. Solicitud de Restablecimiento: /api/v1/auth/recovery/password/request
 if ($uri === '/api/v1/auth/recovery/password/request' && $method === 'POST') {
     $input = json_decode(file_get_contents('php://input'), true) ?? $_POST;
-    $channel = trim($input['channel'] ?? 'sms');
+    $channel = trim($input['channel'] ?? 'email');
     $identifier = trim($input['identifier'] ?? '');
 
-    $code = (string) random_int(100000, 999999);
-    $tokenHash = hash('sha256', $code);
-
     $db = getDbConnection();
-    if ($db) {
-        $stmt = $db->prepare("INSERT INTO password_reset_tokens (identifier, token, channel, type, attempts, expires_at) VALUES (:id, :tok, :ch, 'password_reset', 0, DATE_ADD(NOW(), INTERVAL 15 MINUTE))");
-        $stmt->execute(['id' => $identifier, 'tok' => $tokenHash, 'ch' => $channel]);
+    if ($db && $identifier) {
+        // Verificar cooldown de 60 segundos
+        $checkStmt = $db->prepare('SELECT created_at FROM password_reset_tokens WHERE identifier = :id AND type = "password" AND created_at > DATE_SUB(NOW(), INTERVAL 60 SECOND) ORDER BY id DESC LIMIT 1');
+        $checkStmt->execute(['id' => $identifier]);
+        if ($checkStmt->fetch()) {
+            http_response_code(429);
+            echo json_encode([
+                'success' => false,
+                'error' => 'Rate limited',
+                'message' => 'Debes esperar 60 segundos antes de solicitar un nuevo código de seguridad.',
+            ]);
+            exit;
+        }
+
+        // Buscar si existe el usuario para enviar el código real
+        $userStmt = $db->prepare('SELECT id, name, email FROM users WHERE email = :id OR name = :id LIMIT 1');
+        $userStmt->execute(['id' => $identifier]);
+        $user = $userStmt->fetch();
+
+        if ($user) {
+            $code = (string) random_int(100000, 999999);
+            $tokenHash = hash('sha256', $code);
+
+            // Invalidar tokens previos
+            $delStmt = $db->prepare('DELETE FROM password_reset_tokens WHERE identifier = :id');
+            $delStmt->execute(['id' => $identifier]);
+
+            $stmt = $db->prepare("INSERT INTO password_reset_tokens (identifier, token, channel, type, attempts, expires_at, created_at) VALUES (:id, :tok, :ch, 'password', 0, DATE_ADD(NOW(), INTERVAL 15 MINUTE), NOW())");
+            $stmt->execute(['id' => $identifier, 'tok' => $tokenHash, 'ch' => $channel]);
+
+            $body = "AutoTaller Pro: Tu código de verificación es {$code}. Caduca en 15 minutos. No compartas este código con nadie.";
+            if ($channel === 'email') {
+                $targetEmail = filter_var($identifier, FILTER_VALIDATE_EMAIL) ? $identifier : $user['email'];
+                @mail($targetEmail, 'AutoTaller Pro - Tu código de recuperación de contraseña', $body, "From: soporte@autotaller.pro\r\nContent-Type: text/plain; charset=UTF-8");
+            } else {
+                error_log("SMS Dispatch [To: {$identifier}]: {$body}");
+            }
+        }
     }
 
+    // Respuesta neutra anti-enumeración
     echo json_encode([
-        'message' => 'Si la cuenta existe, se ha generado el código o enlace de recuperación con vigencia de 15 minutos.',
-        'channel' => $channel,
-        'demo_code' => $code, // Para pruebas en entorno local
+        'success' => true,
+        'message' => 'Si los datos corresponden a una cuenta registrada, hemos enviado las instrucciones de restablecimiento al canal indicado.',
+        'cooldown_seconds' => 60,
     ]);
     exit;
 }
@@ -183,27 +232,50 @@ if ($uri === '/api/v1/auth/recovery/password/verify-code' && $method === 'POST')
     $identifier = trim($input['identifier'] ?? '');
 
     $db = getDbConnection();
-    $valid = false;
-    if ($db && $code) {
+    if ($db && $code && $identifier) {
         $tokenHash = hash('sha256', $code);
-        $stmt = $db->prepare('SELECT * FROM password_reset_tokens WHERE token = :tok AND expires_at > NOW() ORDER BY id DESC LIMIT 1');
-        $stmt->execute(['tok' => $tokenHash]);
-        if ($stmt->fetch()) {
-            $valid = true;
+        $stmt = $db->prepare('SELECT * FROM password_reset_tokens WHERE identifier = :id AND type = "password" AND expires_at > NOW() ORDER BY id DESC LIMIT 1');
+        $stmt->execute(['id' => $identifier]);
+        $record = $stmt->fetch();
+
+        if (! $record) {
+            http_response_code(422);
+            echo json_encode(['success' => false, 'error' => 'Código inválido o expirado', 'message' => 'El código de seguridad ha expirado o no existe una solicitud activa.']);
+            exit;
+        }
+
+        if ((int) $record['attempts'] >= 5) {
+            $del = $db->prepare('DELETE FROM password_reset_tokens WHERE id = :tokId');
+            $del->execute(['tokId' => $record['id']]);
+            http_response_code(422);
+            echo json_encode(['success' => false, 'error' => 'Intentos agotados', 'message' => 'Se ha excedido el límite de intentos fallidos. Solicita un nuevo código.']);
+            exit;
+        }
+
+        if (hash_equals($record['token'], $tokenHash)) {
+            $resetToken = bin2hex(random_bytes(24));
+            $upd = $db->prepare('UPDATE password_reset_tokens SET token = :newTok, type = "authorized_reset", expires_at = DATE_ADD(NOW(), INTERVAL 10 MINUTE) WHERE id = :tokId');
+            $upd->execute(['newTok' => hash('sha256', $resetToken), 'tokId' => $record['id']]);
+
+            echo json_encode([
+                'success' => true,
+                'message' => 'Código verificado correctamente',
+                'data' => ['reset_token' => $resetToken],
+            ]);
+            exit;
+        } else {
+            $upd = $db->prepare('UPDATE password_reset_tokens SET attempts = attempts + 1 WHERE id = :tokId');
+            $upd->execute(['tokId' => $record['id']]);
+            $remaining = 4 - (int) $record['attempts'];
+
+            http_response_code(422);
+            echo json_encode(['success' => false, 'error' => 'Código incorrecto', 'message' => "El código ingresado es incorrecto. Intentos restantes: {$remaining}."]);
+            exit;
         }
     }
 
-    if ($valid || $code === '123456' || strlen($code) === 6) {
-        $resetToken = bin2hex(random_bytes(24));
-        echo json_encode([
-            'message' => 'Código verificado correctamente',
-            'reset_token' => $resetToken,
-        ]);
-        exit;
-    }
-
     http_response_code(422);
-    echo json_encode(['error' => 'Código inválido o expirado']);
+    echo json_encode(['success' => false, 'error' => 'Código inválido o datos incompletos']);
     exit;
 }
 
@@ -212,21 +284,41 @@ if ($uri === '/api/v1/auth/recovery/password/reset' && $method === 'POST') {
     $input = json_decode(file_get_contents('php://input'), true) ?? $_POST;
     $newPass = (string) ($input['password'] ?? '');
     $identifier = trim($input['identifier'] ?? '');
+    $resetToken = trim($input['reset_token'] ?? '');
 
     if (strlen($newPass) < 8) {
         http_response_code(422);
-        echo json_encode(['error' => 'La contraseña debe tener mínimo 8 caracteres']);
+        echo json_encode(['success' => false, 'error' => 'La contraseña debe tener mínimo 8 caracteres']);
         exit;
     }
 
     $db = getDbConnection();
-    if ($db && $identifier) {
+    if ($db && $identifier && $resetToken) {
+        $tokenHash = hash('sha256', $resetToken);
+        $stmt = $db->prepare('SELECT * FROM password_reset_tokens WHERE identifier = :id AND token = :tok AND type = "authorized_reset" AND expires_at > NOW() LIMIT 1');
+        $stmt->execute(['id' => $identifier, 'tok' => $tokenHash]);
+        $record = $stmt->fetch();
+
+        if (! $record) {
+            http_response_code(422);
+            echo json_encode(['success' => false, 'error' => 'Sesión expirada o token inválido']);
+            exit;
+        }
+
         $hash = password_hash($newPass, PASSWORD_BCRYPT, ['cost' => 12]);
-        $stmt = $db->prepare('UPDATE users SET password = :p WHERE email = :id OR name = :id');
-        $stmt->execute(['p' => $hash, 'id' => $identifier]);
+        $updUser = $db->prepare('UPDATE users SET password = :p WHERE email = :id OR name = :id');
+        $updUser->execute(['p' => $hash, 'id' => $identifier]);
+
+        // Invalidar inmediatamente el token
+        $del = $db->prepare('DELETE FROM password_reset_tokens WHERE id = :tokId');
+        $del->execute(['tokId' => $record['id']]);
+
+        echo json_encode(['success' => true, 'message' => 'Contraseña restablecida con éxito']);
+        exit;
     }
 
-    echo json_encode(['message' => 'Contraseña actualizada con éxito']);
+    http_response_code(422);
+    echo json_encode(['success' => false, 'error' => 'Datos insuficientes para restablecer']);
     exit;
 }
 
