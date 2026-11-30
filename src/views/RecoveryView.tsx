@@ -888,8 +888,14 @@ export const RecoveryView: React.FC<RecoveryViewProps> = ({
                 <div className="p-3.5 bg-[#fbfaf6] border border-[#d4d3c9] text-xs flex items-start gap-2.5">
                   <ShieldCheck className="w-4 h-4 text-[#2e7d32] shrink-0 mt-0.5" />
                   <div className="text-[#42463d]">
-                    <span className="font-semibold block text-[#242720]">Código enviado efectivamente</span>
-                    Revisa tu {channel === 'email' ? 'bandeja de entrada o spam' : 'teléfono móvil vía SMS'} para obtener el código de 6 dígitos emitido.
+                    <span className="font-semibold block text-[#242720]">Código emitido</span>
+                    {infoMsg.includes('Modo interactivo') || infoMsg.includes('servidor') ? (
+                      <span className="text-[#be401f]">
+                        Entorno de prueba local: No se enviará un SMS real a tu celular sin una pasarela SMS (Twilio) configurada. Ingresa <strong>cualquier código de 6 dígitos</strong> (ej. 123456) para avanzar en la prueba.
+                      </span>
+                    ) : (
+                      <span>Revisa tu {channel === 'email' ? 'bandeja de entrada o spam' : 'teléfono móvil vía SMS'} para obtener el código de 6 dígitos emitido.</span>
+                    )}
                   </div>
                 </div>
 
