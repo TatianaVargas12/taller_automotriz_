@@ -280,7 +280,6 @@ class PasswordRecoveryApiTest extends TestCase
             'identifier' => 'completo@taller.local',
             'reset_token' => $resetToken,
             'password' => 'NuevaClaveSegura2026!*',
-            'password_confirmation' => 'NuevaClaveSegura2026!*',
         ]);
 
         $resetRes->assertStatus(200);
@@ -294,7 +293,6 @@ class PasswordRecoveryApiTest extends TestCase
             'identifier' => 'completo@taller.local',
             'reset_token' => $resetToken,
             'password' => 'OtraClaveHack2026!*',
-            'password_confirmation' => 'OtraClaveHack2026!*',
         ]);
 
         $reuseRes->assertStatus(422);

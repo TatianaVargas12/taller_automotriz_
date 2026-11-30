@@ -26,7 +26,7 @@ class ResetPasswordWithCodeRequest extends FormRequest
                 'regex:/[0-9]/',      // Al menos un número
                 'regex:/[@$!%*?&#]/', // Al menos un símbolo
             ],
-            'password_confirmation' => ['required', 'same:password'],
+            'password_confirmation' => ['nullable', 'same:password'],
         ];
     }
 

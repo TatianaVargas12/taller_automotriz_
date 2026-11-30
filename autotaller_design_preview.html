@@ -6653,7 +6653,7 @@ body { font-family: 'Inter', sans-serif; }
       fetch(getApiUrl('/auth/recovery/password/reset'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify({ identifier: idVal, reset_token: window.modalResetToken, password: p1 })
+        body: JSON.stringify({ identifier: idVal, reset_token: window.modalResetToken, password: p1, password_confirmation: p2 })
       }).then(r => r.json()).then(data => {
         if (data.success) {
           document.getElementById('login-password').value = p1;
