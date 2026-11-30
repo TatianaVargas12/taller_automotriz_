@@ -190,25 +190,10 @@ if ($uri === '/api/v1/auth/recovery/password/request' && $method === 'POST') {
             exit;
         }
 
-        // Buscar si existe el usuario para enviar el código real por email, nombre o teléfono
+        // Buscar si existe el usuario para enviar el código real
         $userStmt = $db->prepare('SELECT id, name, email FROM users WHERE email = :id OR name = :id LIMIT 1');
         $userStmt->execute(['id' => $identifier]);
         $user = $userStmt->fetch();
-
-        if (! $user && ($channel === 'phone' || preg_match('/[0-9]{6,}/', $identifier))) {
-            $digits = preg_replace('/\D/', '', $identifier);
-            // 1. Buscar en mecánicos vinculados
-            $mechStmt = $db->prepare("SELECT u.id, u.name, u.email FROM mechanics m JOIN users u ON m.user_id = u.id WHERE m.phone = :raw OR REPLACE(REPLACE(REPLACE(m.phone, ' ', ''), '-', ''), '+', '') LIKE :digits LIMIT 1");
-            $mechStmt->execute(['raw' => $identifier, 'digits' => "%{$digits}%"]);
-            $user = $mechStmt->fetch();
-
-            if (! $user) {
-                // 2. Buscar en clientes vinculados
-                $cliStmt = $db->prepare("SELECT u.id, u.name, u.email FROM clients c JOIN users u ON c.email = u.email WHERE c.phone = :raw OR REPLACE(REPLACE(REPLACE(c.phone, ' ', ''), '-', ''), '+', '') LIKE :digits LIMIT 1");
-                $cliStmt->execute(['raw' => $identifier, 'digits' => "%{$digits}%"]);
-                $user = $cliStmt->fetch();
-            }
-        }
 
         if ($user) {
             $code = (string) random_int(100000, 999999);
@@ -227,8 +212,6 @@ if ($uri === '/api/v1/auth/recovery/password/request' && $method === 'POST') {
                 @mail($targetEmail, 'AutoTaller Pro - Tu código de recuperación de contraseña', $body, "From: soporte@autotaller.pro\r\nContent-Type: text/plain; charset=UTF-8");
             } else {
                 error_log("SMS Dispatch [To: {$identifier}]: {$body}");
-                $logLine = sprintf("[%s] local.INFO: SMS Notification [DRIVER=log] Destino: %s | Mensaje: \"%s\"\n", date('Y-m-d H:i:s'), $identifier, $body);
-                @file_put_contents(__DIR__.'/storage/logs/laravel.log', $logLine, FILE_APPEND);
             }
         }
     }

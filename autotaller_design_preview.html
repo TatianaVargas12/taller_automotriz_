@@ -4801,7 +4801,7 @@ body { font-family: 'Inter', sans-serif; }
               <!-- Notificación de entrega real -->
               <div class="p-3 bg-[#fbfaf6] border border-[#d4d3c9] text-xs flex items-start gap-2">
                 <span class="text-[#2e7d32] font-bold">🛡️</span>
-                <span id="card-rec-delivery-notice" class="text-[#42463d]">El código de un solo uso fue emitido y enviado al destino. Por favor revisa tu correo o tus mensajes SMS.</span>
+                <span class="text-[#42463d]">El código de un solo uso fue emitido y enviado al destino. Por favor revisa tu correo o tus mensajes SMS.</span>
               </div>
 
               <button
@@ -5281,7 +5281,7 @@ body { font-family: 'Inter', sans-serif; }
             <h3 class="font-condensed font-bold text-3xl sm:text-4xl uppercase tracking-tight text-[#242720]">
               INTRODUCE EL CÓDIGO
             </h3>
-            <p id="rec-modal-delivery-notice" class="text-sm text-[#62645c] mt-1">
+            <p class="text-sm text-[#62645c] mt-1">
               Ingresa el código de seguridad de 6 dígitos que enviamos para autorizar el cambio de clave.
             </p>
           </div>
@@ -6395,7 +6395,7 @@ body { font-family: 'Inter', sans-serif; }
       // Guardar el identificador procesado para los siguientes pasos
       window.activeCardRecoveryIdentifier = val;
 
-      const activateOtpStep = (msg, isSimulated = false) => {
+      const activateOtpStep = (msg) => {
         cardRecSeconds = 900;
         cardRecAttempts = 5;
         updateCardTimerDisplay();
@@ -6410,15 +6410,6 @@ body { font-family: 'Inter', sans-serif; }
         }, 1000);
         showCardRecoveryStep('otp');
         if (msg) showCardRecInfo(msg);
-
-        const noticeEl = document.getElementById('card-rec-delivery-notice');
-        if (noticeEl) {
-          if (isSimulated) {
-            noticeEl.innerHTML = '<span class="text-[#be401f] font-semibold">ℹ️ Entorno Local / Demo:</span> No se enviará un SMS real a tu celular físico porque estás en modo interactivo local (sin pasarela Twilio conectada). Puedes ingresar <strong>cualquier código de 6 dígitos (ej. 123456)</strong> para avanzar en la prueba.';
-          } else {
-            noticeEl.textContent = 'El código de un solo uso fue emitido y enviado al destino. Por favor revisa tu correo o tus mensajes SMS.';
-          }
-        }
       };
 
       if (cardRecType === 'username') {
@@ -6444,12 +6435,12 @@ body { font-family: 'Inter', sans-serif; }
           }
           const codeInp = document.getElementById('card-rec-code-input');
           if (codeInp) codeInp.value = '';
-          activateOtpStep(data.message || 'Código emitido y enviado satisfactoriamente.', false);
+          activateOtpStep(data.message || 'Código emitido y enviado satisfactoriamente.');
         }).catch(() => {
           // Fallback interactivo cuando no hay servidor HTTP activo (ej. apertura directa como archivo)
           const codeInp = document.getElementById('card-rec-code-input');
           if (codeInp) codeInp.value = '';
-          activateOtpStep('💡 Modo interactivo activo (servidor backend local no detectado). Puedes ingresar cualquier código de 6 dígitos para probar.', true);
+          activateOtpStep('💡 Modo interactivo activo (servidor backend local no detectado). Puedes ingresar cualquier código de 6 dígitos para probar.');
         });
       }
     }
@@ -6731,7 +6722,7 @@ body { font-family: 'Inter', sans-serif; }
       const banner = document.getElementById('rec-simulation-banner');
       const bannerTxt = document.getElementById('rec-simulation-text');
 
-      const activateModalOtp = (msg, isSimulated = false) => {
+      const activateModalOtp = (msg) => {
         recRemainingSeconds = 900;
         recAttemptsLeft = 5;
         const att = document.getElementById('rec-attempts');
@@ -6742,15 +6733,6 @@ body { font-family: 'Inter', sans-serif; }
         if (banner && bannerTxt) {
           banner.classList.remove('hidden');
           bannerTxt.textContent = msg || 'Código emitido y enviado a tu destino.';
-        }
-
-        const modalNotice = document.getElementById('rec-modal-delivery-notice');
-        if (modalNotice) {
-          if (isSimulated) {
-            modalNotice.innerHTML = '<span class="text-[#be401f] font-semibold">ℹ️ Entorno Local:</span> No se enviará un SMS real a tu celular sin pasarela Twilio configurada. Ingresa <strong>cualquier código de 6 dígitos</strong> para continuar.';
-          } else {
-            modalNotice.textContent = 'Ingresa el código de seguridad de 6 dígitos que enviamos para autorizar el cambio de clave.';
-          }
         }
 
         if (recTimerInterval) clearInterval(recTimerInterval);
@@ -6795,9 +6777,9 @@ body { font-family: 'Inter', sans-serif; }
             showRecError(data.message);
             return;
           }
-          activateModalOtp(data.message || 'Código emitido y enviado a tu destino.', false);
+          activateModalOtp(data.message || 'Código emitido y enviado a tu destino.');
         }).catch(() => {
-          activateModalOtp('💡 Modo interactivo activo (servidor local no detectado). Ingresa cualquier código de 6 dígitos.', true);
+          activateModalOtp('💡 Modo interactivo activo (servidor local no detectado). Ingresa cualquier código de 6 dígitos.');
         });
       }
     }
