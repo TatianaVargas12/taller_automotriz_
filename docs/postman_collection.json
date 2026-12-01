@@ -1,0 +1,286 @@
+{
+  "info": {
+    "name": "AutoTaller Pro API v1",
+    "_postman_id": "a1b2c3d4-e5f6-4789-abcd-ef0123456789",
+    "description": "Colección oficial de pruebas y sustentación para el Backend Monolito Modular Taller Automotriz & Asistente IA.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8000",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "0. Healthcheck Cloud",
+      "item": [
+        {
+          "name": "GET /health (PaaS Readiness)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/health"
+          }
+        },
+        {
+          "name": "GET /api/v1/health",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/v1/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Autenticación & Recuperación",
+      "item": [
+        {
+          "name": "POST Login (Guarda Token Automático)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res && res.data && res.data.token) {",
+                  "  pm.collectionVariables.set('token', res.data.token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@taller.local\",\n  \"password\": \"AdminSecure2026!*\",\n  \"device_name\": \"postman-qa\"\n}"
+            },
+            "url": "{{base_url}}/api/v1/auth/login"
+          }
+        },
+        {
+          "name": "GET Perfil Autenticado (/me)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/v1/auth/me"
+          }
+        },
+        {
+          "name": "POST Solicitar OTP Recuperación (Email / SMS)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"channel\": \"email\",\n  \"identifier\": \"admin@taller.local\"\n}"
+            },
+            "url": "{{base_url}}/api/v1/auth/recovery/password/request"
+          }
+        },
+        {
+          "name": "POST Logout",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/v1/auth/logout"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Clientes y Vehículos",
+      "item": [
+        {
+          "name": "GET Listar Clientes",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/v1/clients"
+          }
+        },
+        {
+          "name": "POST Crear Cliente",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"document_type\": \"CC\",\n  \"document_number\": \"1020304050\",\n  \"first_name\": \"Carlos\",\n  \"last_name\": \"Ramírez\",\n  \"email\": \"carlos.ramirez@gmail.com\",\n  \"phone\": \"+573001234567\",\n  \"address\": \"Cra 15 #80-20\",\n  \"client_type\": \"Particular\"\n}"
+            },
+            "url": "{{base_url}}/api/v1/clients"
+          }
+        },
+        {
+          "name": "POST Crear Vehículo",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"client_id\": 1,\n  \"plate\": \"ABC-123\",\n  \"brand\": \"Toyota\",\n  \"model\": \"Corolla\",\n  \"year\": 2022,\n  \"color\": \"Gris\",\n  \"current_mileage\": 32000\n}"
+            },
+            "url": "{{base_url}}/api/v1/vehicles"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Mecánicos y Servicios",
+      "item": [
+        {
+          "name": "GET Listar Mecánicos",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/v1/mechanics"
+          }
+        },
+        {
+          "name": "GET Listar Catálogo de Servicios",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/v1/services"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Órdenes de Servicio (Flujo Completo)",
+      "item": [
+        {
+          "name": "POST Abrir Orden de Servicio",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vehicle_id\": 1,\n  \"client_id\": 1,\n  \"entry_mileage\": 32500,\n  \"reported_issue\": \"Vibración en frenado a alta velocidad.\"\n}"
+            },
+            "url": "{{base_url}}/api/v1/orders"
+          }
+        },
+        {
+          "name": "POST Asignar Mecánico a Orden",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mechanic_id\": 1\n}"
+            },
+            "url": "{{base_url}}/api/v1/orders/1/mechanics"
+          }
+        },
+        {
+          "name": "POST Agregar Servicio (Snapshot)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"service_id\": 1,\n  \"quantity\": 1\n}"
+            },
+            "url": "{{base_url}}/api/v1/orders/1/services"
+          }
+        },
+        {
+          "name": "POST Transicionar Estado de Orden",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"EN_REPARACION\"\n}"
+            },
+            "url": "{{base_url}}/api/v1/orders/1/transition"
+          }
+        },
+        {
+          "name": "POST Entregar Vehículo (Solo desde FINALIZADA)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"notes\": \"Vehículo entregado al propietario.\"\n}"
+            },
+            "url": "{{base_url}}/api/v1/orders/1/deliver"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Asistente IA (BFF)",
+      "item": [
+        {
+          "name": "POST Generar Historia de Usuario (PII Sanitized)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"prompt\": \"Crear flujo de recepción rápida para clientes frecuentes con revisión preventiva.\"\n}"
+            },
+            "url": "{{base_url}}/api/v1/ai/generate-user-story"
+          }
+        }
+      ]
+    }
+  ]
+}

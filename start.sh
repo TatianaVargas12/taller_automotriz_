@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+set -e
+
+echo "[AutoTaller Pro] Iniciando preparación de entorno PaaS..."
+
+# Asegurar directorios y permisos de escritura en storage
+mkdir -p storage/framework/cache/data \
+         storage/framework/sessions \
+         storage/framework/views \
+         storage/logs \
+         bootstrap/cache
+chmod -R 775 storage bootstrap/cache
+
+# Generar APP_KEY solo si no está definida en el entorno PaaS
+if [ -z "${APP_KEY:-}" ]; then
+  echo "[AutoTaller Pro] Generando APP_KEY..."
+  php artisan key:generate --force
+fi
+
+# Optimización de cachés de configuración, rutas y vistas para producción
+echo "[AutoTaller Pro] Cacheando configuración, rutas y vistas..."
+php artisan config:cache
+php artisan route:cache
+php artisan view:cache
+
+# Migraciones de base de datos MySQL 8.4 (InnoDB)
+echo "[AutoTaller Pro] Ejecutando migraciones..."
+php artisan migrate --force
+
+# Seeding inicial controlado (solo si RUN_SEEDERS=true; los seeders son idempotentes)
+if [ "${RUN_SEEDERS:-false}" = "true" ]; then
+  echo "[AutoTaller Pro] Ejecutando seeders iniciales..."
+  php artisan db:seed --force
+fi
+
+echo "[AutoTaller Pro] Servidor HTTP escuchando en 0.0.0.0:${PORT:-8080}..."
+exec php artisan serve --host=0.0.0.0 --port="${PORT:-8080}"

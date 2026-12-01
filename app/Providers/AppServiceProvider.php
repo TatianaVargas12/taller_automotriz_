@@ -10,6 +10,7 @@ use App\Services\Notifications\Contracts\EmailNotificationServiceInterface;
 use App\Services\Notifications\Contracts\SmsNotificationServiceInterface;
 use App\Services\Notifications\EmailNotificationService;
 use App\Services\Notifications\SmsNotificationService;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -22,6 +23,11 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(AiProviderInterface::class, OpenAiAdapter::class);
         $this->app->bind(EmailNotificationServiceInterface::class, EmailNotificationService::class);
         $this->app->bind(SmsNotificationServiceInterface::class, SmsNotificationService::class);
+
+        // Deshabilitar estrictamente Laravel Telescope fuera de entorno local
+        if (! $this->app->environment('local') && class_exists('Laravel\\Telescope\\Telescope')) {
+            \call_user_func(['Laravel\\Telescope\\Telescope', 'stopRecording']);
+        }
     }
 
     /**
@@ -29,6 +35,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // Configuraciones globales de arranque
+        if ($this->app->environment('production') || str_starts_with((string) config('app.url'), 'https://')) {
+            URL::forceScheme('https');
+        }
     }
 }
