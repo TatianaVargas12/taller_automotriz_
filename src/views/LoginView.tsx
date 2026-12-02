@@ -171,52 +171,9 @@ export const LoginView: React.FC<LoginViewProps> = ({
             <h1 className="font-['Barlow_Condensed',sans-serif] font-bold text-5xl sm:text-[56px] text-[#242720] leading-none mb-3 uppercase">
               INICIA SESIÓN.
             </h1>
-            <p className="text-[16px] text-[#62645c] mb-6">
+            <p className="text-[16px] text-[#62645c] mb-10">
               Entra con tus datos. Las cuentas de administración se dirigen al panel de gestión y los clientes a la web pública.
             </p>
-
-            {/* Acceso Rápido Demo (1 clic) */}
-            <div className="mb-6 p-3.5 bg-[#e9e7df] border border-[#d4d3c9]">
-              <span className="block text-[11px] font-semibold uppercase tracking-wider text-[#62645c] mb-2">
-                ⚡ Cuentas de prueba en 1 clic:
-              </span>
-              <div className="grid grid-cols-3 gap-2 text-xs">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const adminAccount = DEMO_USERS.find((u) => u.role === 'admin') || {
-                      id: 'user-admin',
-                      name: 'Admin Central',
-                      email: 'admin@autotaller.pro',
-                      role: 'admin',
-                      roleLabel: 'Administrador',
-                      initials: 'AD',
-                    };
-                    handleSelectDemoUser(adminAccount as AuthUser);
-                  }}
-                  className="p-2 bg-white hover:bg-[#be401f] hover:text-white border border-[#d4d3c9] text-left transition-colors cursor-pointer"
-                >
-                  <strong className="block truncate">Admin Central</strong>
-                  <span className="text-[10px] opacity-80 block truncate">Administrador</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSelectDemoUser(DEMO_USERS[0])}
-                  className="p-2 bg-white hover:bg-[#be401f] hover:text-white border border-[#d4d3c9] text-left transition-colors cursor-pointer"
-                >
-                  <strong className="block truncate">Laura Giménez</strong>
-                  <span className="text-[10px] opacity-80 block truncate">Jefa de Taller</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSelectDemoUser({ id: 'c1', name: 'Ana García', email: 'ana@ejemplo.com', role: 'client' as any, roleLabel: 'Cliente', initials: 'AG' })}
-                  className="p-2 bg-white hover:bg-[#be401f] hover:text-white border border-[#d4d3c9] text-left transition-colors cursor-pointer"
-                >
-                  <strong className="block truncate">Ana García</strong>
-                  <span className="text-[10px] opacity-80 block truncate">Cliente</span>
-                </button>
-              </div>
-            </div>
 
             {/* Error & Success Alerts */}
             {errorMessage && (

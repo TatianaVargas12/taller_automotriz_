@@ -2046,8 +2046,8 @@ body { font-family: 'Inter', sans-serif; }
     /* 4 Porciones circulares separadas con hover flotante individual */
     .circle-portions-grid {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      grid-template-rows: repeat(2, 1fr);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: repeat(2, minmax(0, 1fr));
       width: 100%;
       aspect-ratio: 1 / 1;
       position: relative;
@@ -2055,6 +2055,8 @@ body { font-family: 'Inter', sans-serif; }
 
     .circle-portion {
       position: relative;
+      min-width: 0;
+      min-height: 0;
       background: radial-gradient(circle at center, #2e3329 0%, #242720 70%, #1b1d18 100%);
       border: 2px solid #45483e;
       cursor: pointer;
@@ -2213,17 +2215,6 @@ body { font-family: 'Inter', sans-serif; }
             </button>
           </div>
         </nav>
-
-        <!-- CTA Button -->
-        <div class="flex items-center gap-3">
-          <a
-            href="#client-contacto"
-            class="bg-[#be401f] hover:bg-[#a63417] text-white font-semibold text-[14px] sm:text-[15px] px-6 sm:px-8 py-3.5 sm:py-4 transition-colors flex items-center gap-2 cursor-pointer shadow-sm rounded-full"
-          >
-            <span>Pedir cita</span>
-            <span>↗</span>
-          </a>
-        </div>
       </div>
     </header>
 
@@ -2504,7 +2495,7 @@ body { font-family: 'Inter', sans-serif; }
 
               <!-- PORCIÓN 3 (Inferior Izquierda): 100% GARANTÍA EN PIEZAS -->
               <div class="circle-portion portion-bottom-left flex items-center justify-center p-3 sm:p-5 lg:p-6 shadow-lg">
-                <div class="w-full max-w-[130px] sm:max-w-[165px] lg:max-w-[185px] flex flex-col items-start text-left translate-x-1 sm:translate-x-2 -translate-y-1 sm:-translate-y-2">
+                <div class="w-full max-w-[125px] sm:max-w-[155px] lg:max-w-[170px] flex flex-col items-start text-left translate-x-3 sm:translate-x-5 -translate-y-2 sm:-translate-y-4">
                   <span class="font-condensed font-bold text-3xl sm:text-4xl lg:text-5xl text-[#be401f] leading-none mb-1 sm:mb-1.5 tracking-tight">
                     100%
                   </span>
@@ -4266,42 +4257,9 @@ body { font-family: 'Inter', sans-serif; }
             <h1 class="font-condensed font-bold text-5xl sm:text-[56px] text-[#242720] leading-none mb-3 uppercase">
               INICIA SESIÓN.
             </h1>
-            <p class="text-[16px] text-[#62645c] mb-6">
+            <p class="text-[16px] text-[#62645c] mb-10">
               Entra con tus datos. Las cuentas de administración se dirigen al panel de gestión y los clientes a la web pública.
             </p>
-
-                        <!-- Acceso Rápido Demo -->
-            <div class="mb-6 p-3.5 bg-[#e9e7df] border border-[#d4d3c9]">
-              <span class="block text-[11px] font-semibold uppercase tracking-wider text-[#62645c] mb-2">
-                ⚡ Cuentas de prueba en 1 clic:
-              </span>
-              <div class="grid grid-cols-3 gap-2 text-xs">
-                <button
-                  type="button"
-                  onclick="quickFillAuth('Admin Central', 'admin@autotaller.pro')"
-                  class="p-2 bg-white hover:bg-[#be401f] hover:text-white border border-[#d4d3c9] text-left transition-colors cursor-pointer"
-                >
-                  <strong class="block truncate">Admin Central</strong>
-                  <span class="text-[10px] opacity-80 block truncate">Administrador</span>
-                </button>
-                <button
-                  type="button"
-                  onclick="quickFillAuth('Laura Giménez', 'laura.gimenez@autotaller.pro')"
-                  class="p-2 bg-white hover:bg-[#be401f] hover:text-white border border-[#d4d3c9] text-left transition-colors cursor-pointer"
-                >
-                  <strong class="block truncate">Laura Giménez</strong>
-                  <span class="text-[10px] opacity-80 block truncate">Jefa de Taller</span>
-                </button>
-                <button
-                  type="button"
-                  onclick="quickFillAuth('Ana García', 'ana@ejemplo.com')"
-                  class="p-2 bg-white hover:bg-[#be401f] hover:text-white border border-[#d4d3c9] text-left transition-colors cursor-pointer"
-                >
-                  <strong class="block truncate">Ana García</strong>
-                  <span class="text-[10px] opacity-80 block truncate">Cliente</span>
-                </button>
-              </div>
-            </div>
 
             <form onsubmit="handleAuthLoginSubmit(event)" class="space-y-4">
               <div>

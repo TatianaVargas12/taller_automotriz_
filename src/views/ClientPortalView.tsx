@@ -208,17 +208,6 @@ export function ClientPortalView({
               </div>
             )}
           </nav>
-
-          {/* CTA Button */}
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => scrollTo('contacto')}
-              className="bg-[#be401f] hover:bg-[#a63417] text-white text-[15px] font-semibold px-6 py-3.5 flex items-center gap-2 transition-colors cursor-pointer shadow-sm rounded-full"
-            >
-              <span>Pedir cita</span>
-              <span className="text-[17px] leading-none">↗</span>
-            </button>
-          </div>
         </div>
       </header>
 
@@ -501,7 +490,7 @@ export function ClientPortalView({
 
               {/* PORCIÓN 3 (Inferior Izquierda): 100% GARANTÍA EN PIEZAS */}
               <div className="circle-portion portion-bottom-left flex items-center justify-center p-3 sm:p-5 lg:p-6 shadow-lg">
-                <div className="w-full max-w-[130px] sm:max-w-[165px] lg:max-w-[185px] flex flex-col items-start text-left translate-x-1 sm:translate-x-2 -translate-y-1 sm:-translate-y-2">
+                <div className="w-full max-w-[125px] sm:max-w-[155px] lg:max-w-[170px] flex flex-col items-start text-left translate-x-3 sm:translate-x-5 -translate-y-2 sm:-translate-y-4">
                   <span className="font-['Barlow_Condensed',sans-serif] font-bold text-3xl sm:text-4xl lg:text-5xl text-[#be401f] leading-none mb-1 sm:mb-1.5 tracking-tight">
                     100%
                   </span>
