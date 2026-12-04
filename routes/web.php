@@ -15,6 +15,8 @@ Route::get('/', function () {
         'version' => '1.0.0-MVP',
         'status' => 'operational',
     ]);
-});
+})->withoutMiddleware('web');
 
-Route::get('/health', [HealthController::class, 'check'])->name('health');
+Route::get('/health', [HealthController::class, 'check'])
+    ->withoutMiddleware('web')
+    ->name('health');

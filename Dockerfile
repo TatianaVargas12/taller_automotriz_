@@ -57,6 +57,8 @@ RUN mkdir -p storage/framework/cache/data storage/framework/sessions storage/fra
 
 ENV APP_ENV=production
 ENV APP_DEBUG=false
+ENV SESSION_DRIVER=file
+ENV CACHE_STORE=file
 ENV PORT=8080
 
 EXPOSE 8080

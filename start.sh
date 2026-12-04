@@ -17,6 +17,10 @@ if [ "${DB_CONNECTION:-}" = "sqlite" ] && [ -n "${DB_DATABASE:-}" ]; then
   touch "${DB_DATABASE}"
 fi
 
+# Evitar dependencia de tabla sessions/cache si no existen en migraciones
+export SESSION_DRIVER="${SESSION_DRIVER:-file}"
+export CACHE_STORE="${CACHE_STORE:-file}"
+
 # Generar APP_KEY en memoria si no está definida en el entorno PaaS
 if [ -z "${APP_KEY:-}" ]; then
   echo "[AutoTaller Pro] Generando APP_KEY..."
