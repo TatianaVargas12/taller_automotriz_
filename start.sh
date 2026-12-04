@@ -17,18 +17,19 @@ if [ "${DB_CONNECTION:-}" = "sqlite" ] && [ -n "${DB_DATABASE:-}" ]; then
   touch "${DB_DATABASE}"
 fi
 
-# Generar APP_KEY solo si no está definida en el entorno PaaS
+# Generar APP_KEY en memoria si no está definida en el entorno PaaS
 if [ -z "${APP_KEY:-}" ]; then
   echo "[AutoTaller Pro] Generando APP_KEY..."
-  touch .env
-  php artisan key:generate --force
+  export APP_KEY="$(php artisan key:generate --show)"
 fi
 
 # Optimización de cachés de configuración, rutas y vistas para producción
-echo "[AutoTaller Pro] Cacheando configuración, rutas y vistas..."
+echo "[AutoTaller Pro] Cacheando configuración y rutas..."
 php artisan config:cache
 php artisan route:cache
-php artisan view:cache
+if [ -d "resources/views" ]; then
+  php artisan view:cache
+fi
 
 # Migraciones de base de datos MySQL 8.4 (InnoDB)
 echo "[AutoTaller Pro] Ejecutando migraciones..."
