@@ -652,61 +652,6 @@ export default function App() {
 
   return (
     <div className="relative min-h-screen bg-[#F3F1EA] text-[#242720] font-['Inter',sans-serif]">
-      {/* Floating View Switcher Pill */}
-      <div className="fixed bottom-4 right-4 z-50 bg-[#242720] text-white p-1 shadow-2xl border border-[#45483e] flex items-center gap-1 text-xs select-none rounded-full">
-        <button
-          type="button"
-          onClick={() => setViewMode('client')}
-          className={`px-3 py-1.5 transition-colors cursor-pointer flex items-center gap-1.5 rounded-full ${
-            viewMode === 'client'
-              ? 'bg-[#be401f] text-white font-semibold'
-              : 'text-[#c1c3b7] hover:text-white'
-          }`}
-        >
-          <span>🌐</span>
-          <span>Web Cliente</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setViewMode('admin')}
-          className={`px-3 py-1.5 transition-colors cursor-pointer flex items-center gap-1.5 rounded-full ${
-            viewMode === 'admin'
-              ? 'bg-[#be401f] text-white font-semibold'
-              : 'text-[#c1c3b7] hover:text-white'
-          }`}
-        >
-          <span>🛠️</span>
-          <span>Administración</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setViewMode('operations')}
-          className={`px-3 py-1.5 transition-colors cursor-pointer flex items-center gap-1.5 rounded-full ${
-            viewMode === 'operations'
-              ? 'bg-[#be401f] text-white font-semibold'
-              : 'text-[#c1c3b7] hover:text-white'
-          }`}
-        >
-          <span>⚙️</span>
-          <span>Bahías / DVI</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setAuthScreen('login');
-            setViewMode('auth');
-          }}
-          className={`px-3 py-1.5 transition-colors cursor-pointer flex items-center gap-1.5 rounded-full ${
-            viewMode === 'auth'
-              ? 'bg-[#be401f] text-white font-semibold'
-              : 'text-[#c1c3b7] hover:text-white'
-          }`}
-        >
-          <span>🔐</span>
-          <span>Login</span>
-        </button>
-      </div>
-
       {/* VIEW 1: CLIENT PROTOTYPE */}
       {viewMode === 'client' && (
         <ClientPortalView
