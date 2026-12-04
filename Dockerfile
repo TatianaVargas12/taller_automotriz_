@@ -49,10 +49,10 @@ COPY . .
 RUN if [ -f package-lock.json ]; then npm ci --legacy-peer-deps --no-audit --no-fund && npm run build; elif [ -f package.json ]; then npm install --legacy-peer-deps --no-audit --no-fund && npm run build; fi
 
 # Ejecutar descubrimiento de paquetes y asegurar permisos en storage y cache
-RUN composer dump-autoload --optimize \
-    && mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
+RUN mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
     && chmod -R 775 storage bootstrap/cache \
-    && chmod +x start.sh
+    && chmod +x start.sh \
+    && composer dump-autoload --optimize
 
 ENV APP_ENV=production
 ENV APP_DEBUG=false
