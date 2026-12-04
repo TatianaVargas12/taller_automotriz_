@@ -807,9 +807,6 @@ export function ClientPortalView({
               <button onClick={() => scrollTo('contacto')} className="hover:text-[#be401f] transition-colors cursor-pointer">
                 Pedir cita
               </button>
-              <button onClick={onNavigateToAdmin} className="text-[#be401f] hover:underline font-semibold cursor-pointer">
-                Administración ↗
-              </button>
             </div>
             <div className="flex items-center gap-5 text-[11px] text-[#62645c]">
               <span className="hover:text-[#242720] cursor-pointer">Aviso legal</span>
