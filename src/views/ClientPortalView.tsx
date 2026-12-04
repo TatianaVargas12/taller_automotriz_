@@ -82,10 +82,59 @@ export function ClientPortalView({
     descripcion: '',
   });
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.nombre || !formData.telefono) return;
+    if (!formData.nombre.trim() || !formData.telefono.trim() || submitting) return;
+
+    setSubmitting(true);
+    const payload = {
+      name: formData.nombre.trim(),
+      phone: formData.telefono.trim(),
+      description: formData.descripcion.trim(),
+    };
+
+    let createdItem: Record<string, any> = {
+      id: Date.now(),
+      ...payload,
+      status: 'Pendiente',
+      source: 'portal_cliente',
+      created_at: new Date().toISOString(),
+    };
+
+    try {
+      const apiBase = window.location.protocol === 'file:' ? 'http://127.0.0.1:8000/api/v1' : '/api/v1';
+      const res = await fetch(`${apiBase}/client-requests`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.data) {
+          createdItem = json.data;
+        }
+      }
+    } catch {
+      // Fallback local si el servidor no responde
+    }
+
+    try {
+      const existingRaw = localStorage.getItem('autotaller_client_requests');
+      const existing = existingRaw ? JSON.parse(existingRaw) : [];
+      const updated = [createdItem, ...(Array.isArray(existing) ? existing : [])].slice(0, 50);
+      localStorage.setItem('autotaller_client_requests', JSON.stringify(updated));
+      if (typeof BroadcastChannel !== 'undefined') {
+        const ch = new BroadcastChannel('autotaller_realtime');
+        ch.postMessage({ type: 'client_request_created', payload: createdItem });
+        ch.close();
+      }
+    } catch {
+      // Ignorar restricciones de storage
+    }
+
+    setSubmitting(false);
     setSubmitted(true);
   };
 
@@ -758,9 +807,10 @@ export function ClientPortalView({
 
                   <button
                     type="submit"
-                    className="bg-[#be401f] hover:bg-[#a63417] text-white font-semibold text-[15px] py-4 px-8 w-full flex items-center justify-between transition-colors cursor-pointer shadow-md rounded-full"
+                    disabled={submitting}
+                    className="bg-[#be401f] hover:bg-[#a63417] disabled:opacity-60 text-white font-semibold text-[15px] py-4 px-8 w-full flex items-center justify-between transition-colors cursor-pointer shadow-md rounded-full"
                   >
-                    <span>Solicitar cita</span>
+                    <span>{submitting ? 'Enviando solicitud...' : 'Solicitar cita'}</span>
                     <span className="text-[20px] leading-none">↗</span>
                   </button>
                 </form>

@@ -116,6 +116,122 @@ export function AdminDashboardView({
 
   const [selectedCitaId, setSelectedCitaId] = useState<string>('c-7'); // María Sánchez default
 
+  // Solicitudes de clientes en tiempo real (API + BroadcastChannel + localStorage)
+  interface ClientRequestItem {
+    id: number;
+    name: string;
+    phone: string;
+    description: string | null;
+    status: 'Pendiente' | 'Confirmada' | 'En Proceso' | 'Atendida' | string;
+    created_at?: string;
+  }
+
+  const [clientRequests, setClientRequests] = useState<ClientRequestItem[]>(() => {
+    try {
+      const raw = localStorage.getItem('autotaller_client_requests');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [lastSyncTime, setLastSyncTime] = useState<string>(() => new Date().toLocaleTimeString());
+
+  useEffect(() => {
+    const apiBase = window.location.protocol === 'file:' ? 'http://127.0.0.1:8000/api/v1' : '/api/v1';
+
+    const fetchRequests = async () => {
+      try {
+        const res = await fetch(`${apiBase}/client-requests`, {
+          headers: { Accept: 'application/json' },
+        });
+        if (res.ok) {
+          const json = await res.json();
+          const items: ClientRequestItem[] = json?.data?.items ?? [];
+          if (Array.isArray(items)) {
+            setClientRequests(items);
+            setLastSyncTime(new Date().toLocaleTimeString());
+            try {
+              localStorage.setItem('autotaller_client_requests', JSON.stringify(items));
+            } catch {
+              // Ignorar
+            }
+          }
+        }
+      } catch {
+        // Fallback local si no hay conexión
+        try {
+          const raw = localStorage.getItem('autotaller_client_requests');
+          if (raw) setClientRequests(JSON.parse(raw));
+        } catch {
+          // Ignorar
+        }
+      }
+    };
+
+    fetchRequests();
+    const intervalId = window.setInterval(fetchRequests, 4000);
+
+    let channel: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== 'undefined') {
+      channel = new BroadcastChannel('autotaller_realtime');
+      channel.onmessage = (ev) => {
+        if (ev?.data?.type === 'client_request_created' && ev.data.payload) {
+          setClientRequests((prev) => {
+            const exists = prev.some((r) => r.id === ev.data.payload.id);
+            return exists ? prev : [ev.data.payload, ...prev];
+          });
+          setLastSyncTime(new Date().toLocaleTimeString());
+        } else if (ev?.data?.type === 'client_request_updated' && ev.data.payload) {
+          setClientRequests((prev) =>
+            prev.map((r) => (r.id === ev.data.payload.id ? ev.data.payload : r))
+          );
+        }
+      };
+    }
+
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === 'autotaller_client_requests' && e.newValue) {
+        try {
+          setClientRequests(JSON.parse(e.newValue));
+          setLastSyncTime(new Date().toLocaleTimeString());
+        } catch {
+          // Ignorar
+        }
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+
+    return () => {
+      window.clearInterval(intervalId);
+      if (channel) channel.close();
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, []);
+
+  const handleUpdateClientRequestStatus = async (id: number, status: string) => {
+    setClientRequests((prev) => prev.map((r) => (r.id === id ? { ...r, status } : r)));
+    const apiBase = window.location.protocol === 'file:' ? 'http://127.0.0.1:8000/api/v1' : '/api/v1';
+    try {
+      const res = await fetch(`${apiBase}/client-requests/${id}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ status }),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.data && typeof BroadcastChannel !== 'undefined') {
+          const ch = new BroadcastChannel('autotaller_realtime');
+          ch.postMessage({ type: 'client_request_updated', payload: json.data });
+          ch.close();
+        }
+      }
+    } catch {
+      // Actualización local ya aplicada
+    }
+  };
+
+  const pendingClientRequestsCount = clientRequests.filter((r) => r.status === 'Pendiente').length;
+
   // States for 03 Órdenes de trabajo
   const [ordenesView, setOrdenesView] = useState<'tablero' | 'lista'>(() => {
     const saved = safeStorage.getItem('autotaller_ordenes_view');
@@ -386,6 +502,11 @@ export function AdminDashboardView({
                 <span className={`text-[13px] ${selectedNav === '02' ? 'font-semibold' : 'font-normal'}`}>
                   Citas
                 </span>
+                {pendingClientRequestsCount > 0 && (
+                  <span className="ml-auto bg-[#be401f] text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full animate-pulse">
+                    {pendingClientRequestsCount}
+                  </span>
+                )}
               </button>
 
               {/* 03 Órdenes de trabajo */}
@@ -576,6 +697,32 @@ export function AdminDashboardView({
                   </div>
 
                   {/* 4 KPI Cards */}
+                  {clientRequests.length > 0 && (
+                    <div className="bg-[#fbfaf6] border-l-4 border-[#be401f] border-y border-r border-[#d4d3c9] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+                      <div className="flex items-center gap-3">
+                        <span className="w-2.5 h-2.5 rounded-full bg-[#be401f] animate-pulse shrink-0" />
+                        <div className="text-xs sm:text-[13px] text-[#242720]">
+                          <strong className="uppercase tracking-wide">
+                            {pendingClientRequestsCount > 0
+                              ? `${pendingClientRequestsCount} solicitud(es) nueva(s) de clientes en espera`
+                              : `${clientRequests.length} solicitud(es) web registrada(s)`}
+                          </strong>
+                          <span className="block text-[11px] text-[#62645c]">
+                            Última solicitud: <strong>{clientRequests[0].name}</strong> ({clientRequests[0].phone})
+                            {clientRequests[0].description ? ` · ${clientRequests[0].description}` : ''} · Actualizado {lastSyncTime}
+                          </span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedNav('02')}
+                        className="bg-[#242720] hover:bg-[#be401f] text-white text-xs font-semibold px-4 py-2 rounded-full transition-colors cursor-pointer shrink-0 self-start sm:self-auto"
+                      >
+                        Ver solicitudes en vivo →
+                      </button>
+                    </div>
+                  )}
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
                     <div onClick={() => setSelectedNav('02')} className="bg-[#fbfaf6] border-t border-[#d4d3c9] p-5 shadow-xs flex flex-col justify-between h-[116px] cursor-pointer hover:border-[#242720] transition-colors">
                       <p className="text-[12px] font-medium text-[#62645c]">Citas de hoy</p>
@@ -845,10 +992,95 @@ export function AdminDashboardView({
                       <span className="text-[12px] font-medium text-[#62645c]">Próximas confirmadas</span>
                     </div>
                     <div className="bg-[#fbfaf6] border-t border-[#d4d3c9] p-4 h-[78px] flex items-center gap-4">
-                      <span className="font-['Barlow_Condensed',sans-serif] font-bold text-[36px] text-[#242720]">1</span>
+                      <span className="font-['Barlow_Condensed',sans-serif] font-bold text-[36px] text-[#242720]">
+                        {1 + pendingClientRequestsCount}
+                      </span>
                       <span className="text-[12px] font-medium text-[#be401f]">Por confirmar</span>
                     </div>
                   </div>
+                </section>
+
+                {/* Solicitudes Web de Clientes en Tiempo Real */}
+                <section className="bg-[#fbfaf6] border border-[#d4d3c9] p-6 shadow-xs">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-[#deded4] mb-4">
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-2.5 h-2.5 rounded-full bg-[#2e7d32] animate-pulse" />
+                      <h3 className="font-['Barlow_Condensed',sans-serif] font-bold text-[22px] text-[#242720] uppercase">
+                        Solicitudes de Clientes en Tiempo Real
+                      </h3>
+                    </div>
+                    <span className="text-[11px] font-mono text-[#62645c]">
+                      Sincronización automática · Última lectura: {lastSyncTime}
+                    </span>
+                  </div>
+
+                  {clientRequests.length === 0 ? (
+                    <div className="py-6 text-center text-xs text-[#62645c]">
+                      Aún no han llegado solicitudes desde el portal web de clientes. Cuando un cliente envíe una solicitud, aparecerá aquí automáticamente.
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead>
+                          <tr className="border-b border-[#deded4] text-[#62645c] uppercase text-[10px] tracking-wider">
+                            <th className="py-2.5 pr-4">Cliente</th>
+                            <th className="py-2.5 pr-4">Teléfono</th>
+                            <th className="py-2.5 pr-4">Vehículo / Motivo</th>
+                            <th className="py-2.5 pr-4">Recibida</th>
+                            <th className="py-2.5 pr-4">Estado</th>
+                            <th className="py-2.5 text-right">Acciones</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#eceae0]">
+                          {clientRequests.map((req) => (
+                            <tr key={req.id} className="hover:bg-[#f3f1ea]/70 transition-colors">
+                              <td className="py-3 pr-4 font-semibold text-[#242720]">{req.name}</td>
+                              <td className="py-3 pr-4 font-mono text-[#42463d]">{req.phone}</td>
+                              <td className="py-3 pr-4 text-[#42463d] max-w-[320px]">
+                                {req.description || <span className="italic text-[#8c8f83]">Sin descripción adicional</span>}
+                              </td>
+                              <td className="py-3 pr-4 text-[#62645c] whitespace-nowrap">
+                                {req.created_at ? new Date(req.created_at).toLocaleString() : 'Reciente'}
+                              </td>
+                              <td className="py-3 pr-4">
+                                <span
+                                  className={`inline-block px-2.5 py-0.5 text-[10px] font-bold uppercase rounded-full ${
+                                    req.status === 'Pendiente'
+                                      ? 'bg-[#fdecea] text-[#be401f]'
+                                      : req.status === 'Confirmada'
+                                        ? 'bg-[#e3e8da] text-[#415232]'
+                                        : 'bg-[#e8eceb] text-[#242720]'
+                                  }`}
+                                >
+                                  {req.status}
+                                </span>
+                              </td>
+                              <td className="py-3 text-right whitespace-nowrap space-x-1.5">
+                                {req.status !== 'Confirmada' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleUpdateClientRequestStatus(req.id, 'Confirmada')}
+                                    className="px-2.5 py-1 bg-[#242720] hover:bg-[#be401f] text-white text-[10px] font-semibold rounded-full transition-colors cursor-pointer"
+                                  >
+                                    Confirmar
+                                  </button>
+                                )}
+                                {req.status !== 'Atendida' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleUpdateClientRequestStatus(req.id, 'Atendida')}
+                                    className="px-2.5 py-1 border border-[#d4d3c9] hover:border-[#242720] text-[#242720] text-[10px] font-semibold rounded-full transition-colors cursor-pointer"
+                                  >
+                                    Atendida
+                                  </button>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                 </section>
 
                 {/* Agenda Grid */}

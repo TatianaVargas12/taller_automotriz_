@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Controllers\Api\V1\AiController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\ClientController;
+use App\Http\Controllers\Api\V1\ClientRequestController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\MechanicController;
 use App\Http\Controllers\Api\V1\OrderController;
@@ -30,6 +31,11 @@ Route::prefix('v1')->group(function () {
     // -------------------------------------------------------------
     Route::post('/auth/login', [AuthController::class, 'login'])->name('api.v1.auth.login');
     Route::get('/health', [HealthController::class, 'check'])->name('api.v1.health');
+
+    // Solicitudes en tiempo real desde el Portal de Clientes hacia el Panel Administrativo
+    Route::get('/client-requests', [ClientRequestController::class, 'index'])->name('api.v1.client_requests.index');
+    Route::post('/client-requests', [ClientRequestController::class, 'store'])->name('api.v1.client_requests.store');
+    Route::patch('/client-requests/{clientRequest}/status', [ClientRequestController::class, 'updateStatus'])->name('api.v1.client_requests.status');
 
     // Recuperación de Usuario y Contraseña (Canales Email y SMS)
     Route::prefix('auth/recovery')->group(function () {

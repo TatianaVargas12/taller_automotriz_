@@ -187,6 +187,46 @@
                 }
             }
         },
+        "/client-requests": {
+            "get": {
+                "tags": [
+                    "Solicitudes de Clientes"
+                ],
+                "summary": "Listar solicitudes enviadas desde el portal de clientes",
+                "security": [],
+                "responses": {
+                    "200": {
+                        "description": "Listado de solicitudes en tiempo real."
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "Solicitudes de Clientes"
+                ],
+                "summary": "Registrar solicitud de cita o revisión desde el portal de clientes",
+                "security": [],
+                "responses": {
+                    "201": {
+                        "description": "Solicitud registrada."
+                    }
+                }
+            }
+        },
+        "/client-requests/{clientRequest}/status": {
+            "patch": {
+                "tags": [
+                    "Solicitudes de Clientes"
+                ],
+                "summary": "Actualizar estado de solicitud en el panel administrativo",
+                "security": [],
+                "responses": {
+                    "200": {
+                        "description": "Estado actualizado."
+                    }
+                }
+            }
+        },
         "/clients": {
             "get": {
                 "tags": [
