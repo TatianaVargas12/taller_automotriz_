@@ -46,7 +46,7 @@ RUN composer install --no-dev --optimize-autoloader --no-interaction --no-script
 COPY . .
 
 # Compilar frontend Vite si existe package.json
-RUN if [ -f package.json ]; then npm ci --no-audit --no-fund && npm run build; fi
+RUN if [ -f package-lock.json ]; then npm ci --no-audit --no-fund && npm run build; elif [ -f package.json ]; then npm install --no-audit --no-fund && npm run build; fi
 
 # Ejecutar descubrimiento de paquetes y asegurar permisos en storage y cache
 RUN composer dump-autoload --optimize \
