@@ -20,6 +20,7 @@ fi
 # Generar APP_KEY solo si no está definida en el entorno PaaS
 if [ -z "${APP_KEY:-}" ]; then
   echo "[AutoTaller Pro] Generando APP_KEY..."
+  touch .env
   php artisan key:generate --force
 fi
 
