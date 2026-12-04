@@ -11,6 +11,12 @@ mkdir -p storage/framework/cache/data \
          bootstrap/cache
 chmod -R 775 storage bootstrap/cache
 
+# Si se usa SQLite en arranque rápido PaaS, asegurar que el archivo exista
+if [ "${DB_CONNECTION:-}" = "sqlite" ] && [ -n "${DB_DATABASE:-}" ]; then
+  mkdir -p "$(dirname "${DB_DATABASE}")"
+  touch "${DB_DATABASE}"
+fi
+
 # Generar APP_KEY solo si no está definida en el entorno PaaS
 if [ -z "${APP_KEY:-}" ]; then
   echo "[AutoTaller Pro] Generando APP_KEY..."
