@@ -45,8 +45,9 @@ RUN composer install --no-dev --optimize-autoloader --no-interaction --no-script
 # Copiar el código de la aplicación
 COPY . .
 
-# Compilar frontend Vite si existe package.json
-RUN if [ -f package-lock.json ]; then npm ci --legacy-peer-deps --no-audit --no-fund && npm run build; elif [ -f package.json ]; then npm install --legacy-peer-deps --no-audit --no-fund && npm run build; fi
+# Compilar frontend Vite si existe package.json y copiar activos compilados a public/
+RUN if [ -f package-lock.json ]; then npm ci --legacy-peer-deps --no-audit --no-fund && npm run build; elif [ -f package.json ]; then npm install --legacy-peer-deps --no-audit --no-fund && npm run build; fi \
+    && if [ -d dist ]; then mkdir -p public/assets && cp -r dist/assets/* public/assets/ 2>/dev/null || true; cp dist/index.html public/app.html; fi
 
 # Ejecutar descubrimiento de paquetes y asegurar permisos en storage y cache
 RUN mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \

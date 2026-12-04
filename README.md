@@ -19,7 +19,7 @@ Plataforma web **Monolito Modular** para la gestión operativa, técnica y admin
 
 ## 2. Entorno Desplegado en la Nube (PaaS)
 
-- **URL Pública Staging / Producción (HTTPS):** `https://autotaller-pro-api.up.railway.app` *(configurar `APP_URL` en el panel de Railway/Render al conectar el repositorio)*
+- **URL Pública Staging / Producción (HTTPS):** `https://taller-automotriz-1.onrender.com`
 - **Healthcheck Cloud:** `GET /health` y `GET /api/v1/health` (verifica `SELECT 1` en MySQL 8.4 y permisos de escritura en `storage/framework`).
 - **Configuración PaaS incluida:**
   - [`Dockerfile`](Dockerfile)
