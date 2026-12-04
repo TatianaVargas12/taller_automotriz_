@@ -169,15 +169,6 @@ export function ClientPortalView({
                   ></span>
                   <span>Mi sesión ({currentUser.name})</span>
                 </button>
-                {(currentUser.role === 'admin' || currentUser.role === 'supervisor') && onNavigateToAdmin && (
-                  <button
-                    onClick={onNavigateToAdmin}
-                    className="bg-[#be401f] hover:bg-[#a63417] text-white text-[12px] font-semibold px-3 py-1 flex items-center gap-1 transition-colors cursor-pointer rounded-full"
-                  >
-                    <span>Ir a Administración</span>
-                    <span>↗</span>
-                  </button>
-                )}
                 {onLogout && (
                   <button
                     onClick={onLogout}
