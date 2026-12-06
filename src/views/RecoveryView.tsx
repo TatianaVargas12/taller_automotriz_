@@ -726,43 +726,6 @@ export const RecoveryView: React.FC<RecoveryViewProps> = ({
                   )}
                 </div>
 
-                {/* Accesos rápidos de prueba */}
-                <div className="p-3 bg-[#f3f1ea] border border-[#d4d3c9] text-xs">
-                  <span className="font-bold text-[#62645c] uppercase tracking-wider text-[10px] block mb-1.5">
-                    💡 Cuentas de demostración disponibles para probar:
-                  </span>
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (channel === 'email') {
-                          setIdentifier('admin@autotaller.pro');
-                        } else {
-                          setCountryCode('+34');
-                          setPhoneNumber('612 000 111');
-                        }
-                      }}
-                      className="bg-white border border-[#d4d3c9] hover:border-[#be401f] px-2.5 py-1 text-[11px] font-mono cursor-pointer rounded-xs"
-                    >
-                      Admin ({channel === 'email' ? 'admin@autotaller.pro' : '+34 612 000 111'})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (channel === 'email') {
-                          setIdentifier('laura@autotaller.pro');
-                        } else {
-                          setCountryCode('+34');
-                          setPhoneNumber('612 000 222');
-                        }
-                      }}
-                      className="bg-white border border-[#d4d3c9] hover:border-[#be401f] px-2.5 py-1 text-[11px] font-mono cursor-pointer rounded-xs"
-                    >
-                      Laura ({channel === 'email' ? 'laura@autotaller.pro' : '+34 612 000 222'})
-                    </button>
-                  </div>
-                </div>
-
                 <button
                   type="submit"
                   className="w-full h-[54px] bg-[#be401f] hover:bg-[#a63417] text-white font-semibold text-[15px] px-6 flex items-center justify-between transition-colors cursor-pointer rounded-full shadow-sm"
