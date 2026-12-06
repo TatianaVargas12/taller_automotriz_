@@ -509,15 +509,83 @@ export function AdminDashboardView({
   };
 
   // Data for 05 Presupuestos (Frame 13:512)
-  const presupuestosData = [
+  const [presupuestosList, setPresupuestosList] = useState([
     { id: 'p-1044', num: '#P-1044', client: 'Ana López', vehicle: 'Ford Focus · 2356 KPB', date: 'Hoy, 09:15', total: '680,00 €', subtotal: '680,00 €', iva: '142,80 €', totalConIva: '822,80 €', estado: 'Por aprobar', statusBg: 'bg-[#f4e0d5]', statusText: 'text-[#9d351c]', items: [{ name: 'Kit Embrague + Volante Bimasa LuK OEM', qty: 1, price: '387,50 €' }, { name: 'Mano de obra desmontaje y sustitución (4.5h x 65€)', qty: 1, price: '292,50 €' }] },
     { id: 'p-1048', num: '#P-1048', client: 'Marta Romero', vehicle: 'Citroën C3 · 9021 KMD', date: 'Ayer, 17:30', total: '245,00 €', subtotal: '245,00 €', iva: '51,45 €', totalConIva: '296,45 €', estado: 'Por aprobar', statusBg: 'bg-[#f4e0d5]', statusText: 'text-[#9d351c]', items: [{ name: 'Juego de amortiguadores delanteros Monroe', qty: 1, price: '165,00 €' }, { name: 'Mano de obra alineación y montaje (1.2h x 65€)', qty: 1, price: '80,00 €' }] },
     { id: 'p-1049', num: '#P-1049', client: 'Diego Navarro', vehicle: 'Seat Ibiza · 3314 JHG', date: '14 nov.', total: '128,00 €', subtotal: '128,00 €', iva: '26,88 €', totalConIva: '154,88 €', estado: 'Por aprobar', statusBg: 'bg-[#f4e0d5]', statusText: 'text-[#9d351c]', items: [{ name: 'Batería 70Ah Start-Stop Varta', qty: 1, price: '98,00 €' }, { name: 'Codificación BMS y sustitución', qty: 1, price: '30,00 €' }] },
     { id: 'p-1042', num: '#P-1042', client: 'Javier Martín', vehicle: 'Seat León · 4821 LKM', date: 'Hoy, 08:30', total: '151,50 €', subtotal: '151,50 €', iva: '31,81 €', totalConIva: '183,31 €', estado: 'Aceptado', statusBg: 'bg-[#dfe9de]', statusText: 'text-[#365838]', items: [{ name: 'Aceite Sintético 5W-30 (5L)', qty: 1, price: '68,00 €' }, { name: 'Filtro aceite + habitáculo', qty: 1, price: '28,50 €' }, { name: 'Mano de obra cambio y revisión', qty: 1, price: '55,00 €' }] },
     { id: 'p-1045', num: '#P-1045', client: 'Carlos Ruiz', vehicle: 'VW Golf · 8902 HNB', date: 'Hoy, 09:00', total: '233,05 €', subtotal: '233,05 €', iva: '48,94 €', totalConIva: '281,99 €', estado: 'Aceptado', statusBg: 'bg-[#dfe9de]', statusText: 'text-[#365838]', items: [{ name: 'Pastillas y discos Brembo 330mm', qty: 1, price: '168,05 €' }, { name: 'Mano de obra sustitución y purga', qty: 1, price: '65,00 €' }] },
-  ];
+  ]);
+  const presupuestosData = presupuestosList;
 
-  const selectedPresupuesto = presupuestosData.find((p) => p.id === selectedPresupuestoId) || presupuestosData[0];
+  const [presupuestoNotice, setPresupuestoNotice] = useState<{
+    type: 'success' | 'error' | 'info';
+    text: string;
+    waUrl?: string;
+    mailUrl?: string;
+  } | null>(null);
+
+  const selectedPresupuesto = presupuestosList.find((p) => p.id === selectedPresupuestoId) || presupuestosList[0];
+
+  const handleSendPresupuesto = (p: (typeof presupuestosList)[number]) => {
+    const matchedClient = clientsList.find(
+      (c) => c.name.toLowerCase() === p.client.toLowerCase()
+    );
+    const phoneDigits = matchedClient?.phone ? matchedClient.phone.replace(/\D/g, '') : '';
+    const email = matchedClient?.email || '';
+    const msg = `Hola ${p.client}, te enviamos el presupuesto ${p.num} para tu ${p.vehicle} por un total de ${p.totalConIva} (IVA incluido).`;
+    const waUrl = phoneDigits
+      ? `https://wa.me/${phoneDigits}?text=${encodeURIComponent(msg)}`
+      : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+    const mailUrl = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(`Presupuesto ${p.num} - AutoTaller Pro`)}&body=${encodeURIComponent(msg)}`;
+
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
+    setPresupuestoNotice({
+      type: 'info',
+      text: `Presupuesto ${p.num} preparado para ${p.client}.`,
+      waUrl,
+      mailUrl,
+    });
+  };
+
+  const handleApprovePresupuesto = (p: (typeof presupuestosList)[number]) => {
+    setPresupuestosList((prev) =>
+      prev.map((item) =>
+        item.id === p.id
+          ? {
+              ...item,
+              estado: 'Aceptado',
+              statusBg: 'bg-[#dfe9de]',
+              statusText: 'text-[#365838]',
+            }
+          : item
+      )
+    );
+    setPresupuestoNotice({
+      type: 'success',
+      text: `Presupuesto ${p.num} aprobado. Redirigiendo a Órdenes de trabajo...`,
+    });
+    setSelectedNav('03');
+  };
+
+  const handleRejectPresupuesto = (p: (typeof presupuestosList)[number]) => {
+    setPresupuestosList((prev) =>
+      prev.map((item) =>
+        item.id === p.id
+          ? {
+              ...item,
+              estado: 'Rechazado',
+              statusBg: 'bg-[#fdecea]',
+              statusText: 'text-[#be401f]',
+            }
+          : item
+      )
+    );
+    setPresupuestoNotice({
+      type: 'error',
+      text: `Presupuesto ${p.num} de ${p.client} ha sido marcado como Rechazado.`,
+    });
+  };
 
   // Data for 06 Facturación (Frame 13:682)
   const facturasData = [
@@ -1892,11 +1960,15 @@ export function AdminDashboardView({
                   {/* 4 KPIs Presupuestos */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
                     <div className="bg-[#fbfaf6] border-t border-[#d4d3c9] p-4 h-[88px] flex flex-col justify-between">
-                      <p className="text-[11px] font-medium text-[#62645c]">Por aprobar · 3</p>
+                      <p className="text-[11px] font-medium text-[#62645c]">
+                        Por aprobar · {presupuestosList.filter((p) => p.estado === 'Por aprobar').length}
+                      </p>
                       <p className="font-['Barlow_Condensed',sans-serif] font-bold text-[32px] text-[#242720]">1.053,00 €</p>
                     </div>
                     <div className="bg-[#fbfaf6] border-t border-[#d4d3c9] p-4 h-[88px] flex flex-col justify-between">
-                      <p className="text-[11px] font-medium text-[#62645c]">Aceptados · 2</p>
+                      <p className="text-[11px] font-medium text-[#62645c]">
+                        Aceptados · {presupuestosList.filter((p) => p.estado === 'Aceptado').length}
+                      </p>
                       <p className="font-['Barlow_Condensed',sans-serif] font-bold text-[32px] text-[#242720]">465,20 €</p>
                     </div>
                     <div className="bg-[#fbfaf6] border-t border-[#d4d3c9] p-4 h-[88px] flex flex-col justify-between">
@@ -1904,7 +1976,9 @@ export function AdminDashboardView({
                       <p className="font-['Barlow_Condensed',sans-serif] font-bold text-[32px] text-[#242720]">98,00 €</p>
                     </div>
                     <div className="bg-[#fbfaf6] border-t border-[#d4d3c9] p-4 h-[88px] flex flex-col justify-between">
-                      <p className="text-[11px] font-medium text-[#62645c]">Rechazado · 1</p>
+                      <p className="text-[11px] font-medium text-[#62645c]">
+                        Rechazado · {presupuestosList.filter((p) => p.estado === 'Rechazado').length}
+                      </p>
                       <p className="font-['Barlow_Condensed',sans-serif] font-bold text-[32px] text-[#242720]">210,00 €</p>
                     </div>
                   </div>
@@ -2008,18 +2082,54 @@ export function AdminDashboardView({
                       </div>
                     </div>
 
-                    <div className="mt-8 pt-4 border-t border-[#deded4] space-y-2">
+                    <div className="mt-8 pt-4 border-t border-[#deded4] space-y-2.5">
+                      {presupuestoNotice && (
+                        <div
+                          className={`p-3 text-xs border-l-4 ${
+                            presupuestoNotice.type === 'success'
+                              ? 'bg-[#dfe9de] border-[#365838] text-[#365838]'
+                              : presupuestoNotice.type === 'error'
+                                ? 'bg-[#fdecea] border-[#be401f] text-[#be401f]'
+                                : 'bg-[#f3f1ea] border-[#242720] text-[#242720]'
+                          }`}
+                        >
+                          <p className="font-medium">{presupuestoNotice.text}</p>
+                          {(presupuestoNotice.waUrl || presupuestoNotice.mailUrl) && (
+                            <div className="flex gap-3 mt-1.5 font-semibold underline">
+                              {presupuestoNotice.waUrl && (
+                                <a href={presupuestoNotice.waUrl} target="_blank" rel="noopener noreferrer">
+                                  Abrir WhatsApp ↗
+                                </a>
+                              )}
+                              {presupuestoNotice.mailUrl && (
+                                <a href={presupuestoNotice.mailUrl}>
+                                  Enviar por Email ↗
+                                </a>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      )}
                       <button
-                        onClick={() => alert(`Enviando presupuesto ${selectedPresupuesto.num} a ${selectedPresupuesto.client}`)}
+                        type="button"
+                        onClick={() => handleSendPresupuesto(selectedPresupuesto)}
                         className="w-full bg-[#be401f] hover:bg-[#a63417] text-white text-xs font-semibold py-3 transition-colors cursor-pointer rounded-full"
                       >
                         Enviar al cliente por WhatsApp / Email
                       </button>
                       <button
-                        onClick={() => alert(`Aprobando presupuesto manualmente`)}
+                        type="button"
+                        onClick={() => handleApprovePresupuesto(selectedPresupuesto)}
                         className="w-full bg-[#242720] hover:bg-[#3a3d32] text-white text-xs font-semibold py-3 px-6 transition-colors cursor-pointer rounded-full"
                       >
                         Aprobar Presupuesto
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRejectPresupuesto(selectedPresupuesto)}
+                        className="w-full border border-[#be401f] text-[#be401f] hover:bg-[#fdecea] text-xs font-semibold py-3 px-6 transition-colors cursor-pointer rounded-full"
+                      >
+                        Rechazar Presupuesto
                       </button>
                     </div>
                   </div>

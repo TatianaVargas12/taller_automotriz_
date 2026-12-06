@@ -3905,11 +3905,14 @@ body { font-family: 'Inter', sans-serif; }
             </div>
 
             <div class="pt-4 flex flex-col gap-2">
-              <button onclick="showDemoAlert('Presupuesto enviado por WhatsApp con enlace interactivo de firma digital.')" class="w-full bg-[#242720] hover:bg-[#be401f] text-white text-xs font-semibold py-3 px-6 transition-colors cursor-pointer text-center rounded-full">
+              <button onclick="window.open('https://wa.me/?text=' + encodeURIComponent('Presupuesto #P-1044 - AutoTaller Pro: 822,80 € (IVA incluido).'), '_blank')" class="w-full bg-[#242720] hover:bg-[#be401f] text-white text-xs font-semibold py-3 px-6 transition-colors cursor-pointer text-center rounded-full">
                 Reenviar presupuesto por WhatsApp / Email
               </button>
-              <button onclick="showDemoAlert('Presupuesto aprobado manualmente: Pasa directamente a orden de trabajo activa.')" class="w-full bg-[#be401f] hover:bg-[#a63417] text-white text-xs font-semibold py-3 transition-colors cursor-pointer text-center rounded-full">
+              <button onclick="switchAdminTab('03')" class="w-full bg-[#be401f] hover:bg-[#a63417] text-white text-xs font-semibold py-3 transition-colors cursor-pointer text-center rounded-full">
                 Marcar como Aceptado y Comenzar
+              </button>
+              <button onclick="this.closest('#admin-tab-05').querySelectorAll('.bg-\\[\\#f4e0d5\\]').forEach(el => { el.textContent = 'Rechazado'; el.classList.remove('bg-[#f4e0d5]', 'text-[#9d351c]'); el.classList.add('bg-[#fdecea]', 'text-[#be401f]'); }); showDemoAlert('Presupuesto marcado como Rechazado.');" class="w-full border border-[#be401f] text-[#be401f] hover:bg-[#fdecea] text-xs font-semibold py-3 px-6 transition-colors cursor-pointer text-center rounded-full">
+                Rechazar Presupuesto
               </button>
             </div>
           </div>
