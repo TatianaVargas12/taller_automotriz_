@@ -1772,136 +1772,55 @@ export function AdminDashboardView({
                     </table>
                   </div>
                 ) : (
-                /* 4 Kanban Columns */
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                  {/* Columna: En diagnosis */}
-                  <div className="bg-[#e9e9e0] p-4 flex flex-col gap-3 min-h-[464px] border-t-3 border-[#242720]">
-                    <div className="flex items-center justify-between pb-2 border-b border-[#d4d3c9]">
-                      <h4 className="font-['Barlow_Condensed',sans-serif] font-bold text-lg text-[#242720]">En diagnosis</h4>
-                      <span className="text-xs font-semibold text-[#62645c] bg-white px-2 py-0.5">2</span>
-                    </div>
+                /* Columnas Kanban Dinámicas por Estado */
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+                  {[
+                    { status: 'En diagnosis', borderClass: 'border-[#242720]' },
+                    { status: 'En reparación', borderClass: 'border-[#415232]' },
+                    { status: 'Por aprobar', borderClass: 'border-[#be401f]' },
+                    { status: 'Listo para entregar', borderClass: 'border-[#365838]' },
+                    { status: 'Entregado', borderClass: 'border-[#64748b]' },
+                  ].map((col) => {
+                    const colOrders = ordersList.filter((o) => o.status === col.status);
+                    return (
+                      <div key={col.status} className={`bg-[#e9e9e0] p-4 flex flex-col gap-3 min-h-[464px] border-t-3 ${col.borderClass}`}>
+                        <div className="flex items-center justify-between pb-2 border-b border-[#d4d3c9]">
+                          <h4 className="font-['Barlow_Condensed',sans-serif] font-bold text-lg text-[#242720]">{col.status}</h4>
+                          <span className="text-xs font-semibold text-[#62645c] bg-white px-2 py-0.5">{colOrders.length}</span>
+                        </div>
 
-                    {/* Card #1043 */}
-                    <div
-                      onClick={() => handleOpenOrderDetail('#1043')}
-                      className={`bg-[#fbfaf6] p-4 border shadow-xs hover:border-[#be401f] transition-all cursor-pointer space-y-2 group ${
-                        selectedOrderDetailId === '#1043' ? 'border-[#be401f] ring-1 ring-[#be401f]' : 'border-[#d4d3c9]'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-mono font-bold text-[#62645c]">#1043</span>
-                        <span className="text-xs text-[#62645c] group-hover:text-[#be401f]">↗</span>
+                        {colOrders.length === 0 ? (
+                          <div className="py-8 text-center text-[11px] text-[#62645c] italic">
+                            Sin órdenes en {col.status}
+                          </div>
+                        ) : (
+                          colOrders.map((ord) => (
+                            <div
+                              key={ord.id}
+                              onClick={() => handleOpenOrderDetail(ord.id)}
+                              className={`bg-[#fbfaf6] p-4 border shadow-xs hover:border-[#be401f] transition-all cursor-pointer space-y-2 group ${
+                                selectedOrderDetailId === ord.id ? 'border-[#be401f] ring-1 ring-[#be401f]' : 'border-[#d4d3c9]'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between">
+                                <span className="text-[10px] font-mono font-bold text-[#62645c]">{ord.id}</span>
+                                <span className="text-xs text-[#62645c] group-hover:text-[#be401f]">↗</span>
+                              </div>
+                              <p className="font-semibold text-sm text-[#242720]">{ord.client}</p>
+                              <p className="text-xs text-[#62645c]">{ord.vehicle}</p>
+                              <p className="text-xs text-[#242720]">{ord.work}</p>
+                              <span className={`inline-block text-[10px] font-medium px-2 py-0.5 ${ord.statusBg} ${ord.statusText}`}>
+                                {ord.bay} · {ord.estimatedTotal}
+                              </span>
+                              <p className="text-[10px] text-[#62645c] pt-2 border-t border-[#deded4]">
+                                {ord.tech} · {ord.delivery}
+                              </p>
+                            </div>
+                          ))
+                        )}
                       </div>
-                      <p className="font-semibold text-sm text-[#242720]">Lucía García</p>
-                      <p className="text-xs text-[#62645c]">Renault Clio · 7193 JTR</p>
-                      <p className="text-xs text-[#242720]">Testigo de motor encendido</p>
-                      <span className="inline-block bg-[#f4e0d5] text-[#9d351c] text-[10px] font-medium px-2 py-0.5">
-                        Revisar código de avería
-                      </span>
-                      <p className="text-[10px] text-[#62645c] pt-2 border-t border-[#deded4]">Marcos · Sin fecha</p>
-                    </div>
-
-                    {/* Card #1046 */}
-                    <div
-                      onClick={() => handleOpenOrderDetail('#1046')}
-                      className={`bg-[#fbfaf6] p-4 border shadow-xs hover:border-[#be401f] transition-all cursor-pointer space-y-2 group ${
-                        selectedOrderDetailId === '#1046' ? 'border-[#be401f] ring-1 ring-[#be401f]' : 'border-[#d4d3c9]'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-mono font-bold text-[#62645c]">#1046</span>
-                        <span className="text-xs text-[#62645c] group-hover:text-[#be401f]">↗</span>
-                      </div>
-                      <p className="font-semibold text-sm text-[#242720]">Elena Torres</p>
-                      <p className="text-xs text-[#62645c]">Peugeot 208 · 5640 MFC</p>
-                      <p className="text-xs text-[#242720]">Ruido en la suspensión</p>
-                      <span className="inline-block bg-[#e9e7dd] text-[#62604e] text-[10px] font-medium px-2 py-0.5">
-                        Comprobar holguras
-                      </span>
-                      <p className="text-[10px] text-[#62645c] pt-2 border-t border-[#deded4]">Pablo · Sin fecha</p>
-                    </div>
-                  </div>
-
-                  {/* Columna: En reparación */}
-                  <div className="bg-[#e9e9e0] p-4 flex flex-col gap-3 min-h-[464px] border-t-3 border-[#415232]">
-                    <div className="flex items-center justify-between pb-2 border-b border-[#d4d3c9]">
-                      <h4 className="font-['Barlow_Condensed',sans-serif] font-bold text-lg text-[#242720]">En reparación</h4>
-                      <span className="text-xs font-semibold text-[#62645c] bg-white px-2 py-0.5">1</span>
-                    </div>
-
-                    <div
-                      onClick={() => handleOpenOrderDetail('#1042')}
-                      className={`bg-[#fbfaf6] p-4 border shadow-xs hover:border-[#be401f] transition-all cursor-pointer space-y-2 group ${
-                        selectedOrderDetailId === '#1042' ? 'border-[#be401f] ring-1 ring-[#be401f]' : 'border-[#d4d3c9]'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-mono font-bold text-[#62645c]">#1042</span>
-                        <span className="text-xs text-[#62645c] group-hover:text-[#be401f]">↗</span>
-                      </div>
-                      <p className="font-semibold text-sm text-[#242720]">Javier Martín</p>
-                      <p className="text-xs text-[#62645c]">Seat León · 4821 LKM</p>
-                      <p className="text-xs text-[#242720]">Cambio de aceite y filtros</p>
-                      <span className="inline-block bg-[#e3e8da] text-[#415232] text-[10px] font-medium px-2 py-0.5">
-                        En elevador 1 · 70%
-                      </span>
-                      <p className="text-[10px] text-[#62645c] pt-2 border-t border-[#deded4]">Pablo · Hoy, 13:00</p>
-                    </div>
-                  </div>
-
-                  {/* Columna: Por aprobar */}
-                  <div className="bg-[#e9e9e0] p-4 flex flex-col gap-3 min-h-[464px] border-t-3 border-[#be401f]">
-                    <div className="flex items-center justify-between pb-2 border-b border-[#d4d3c9]">
-                      <h4 className="font-['Barlow_Condensed',sans-serif] font-bold text-lg text-[#242720]">Por aprobar</h4>
-                      <span className="text-xs font-semibold text-[#62645c] bg-white px-2 py-0.5">1</span>
-                    </div>
-
-                    <div
-                      onClick={() => handleOpenOrderDetail('#1044')}
-                      className={`bg-[#fbfaf6] p-4 border shadow-xs hover:border-[#be401f] transition-all cursor-pointer space-y-2 group ${
-                        selectedOrderDetailId === '#1044' ? 'border-[#be401f] ring-1 ring-[#be401f]' : 'border-[#d4d3c9]'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-mono font-bold text-[#62645c]">#1044</span>
-                        <span className="text-xs text-[#62645c] group-hover:text-[#be401f]">↗</span>
-                      </div>
-                      <p className="font-semibold text-sm text-[#242720]">Ana López</p>
-                      <p className="text-xs text-[#62645c]">Ford Focus · 2356 KPB</p>
-                      <p className="text-xs text-[#242720]">Sustitución de embrague</p>
-                      <span className="inline-block bg-[#f4e0d5] text-[#9d351c] text-[10px] font-medium px-2 py-0.5">
-                        Presupuesto: 680,00 €
-                      </span>
-                      <p className="text-[10px] text-[#62645c] pt-2 border-t border-[#deded4]">Pablo · Esperando cliente</p>
-                    </div>
-                  </div>
-
-                  {/* Columna: Listo para entregar */}
-                  <div className="bg-[#e9e9e0] p-4 flex flex-col gap-3 min-h-[464px] border-t-3 border-[#365838]">
-                    <div className="flex items-center justify-between pb-2 border-b border-[#d4d3c9]">
-                      <h4 className="font-['Barlow_Condensed',sans-serif] font-bold text-lg text-[#242720]">Listo para entregar</h4>
-                      <span className="text-xs font-semibold text-[#62645c] bg-white px-2 py-0.5">1</span>
-                    </div>
-
-                    <div
-                      onClick={() => handleOpenOrderDetail('#1045')}
-                      className={`bg-[#fbfaf6] p-4 border shadow-xs hover:border-[#be401f] transition-all cursor-pointer space-y-2 group ${
-                        selectedOrderDetailId === '#1045' ? 'border-[#be401f] ring-1 ring-[#be401f]' : 'border-[#d4d3c9]'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-mono font-bold text-[#62645c]">#1045</span>
-                        <span className="text-xs text-[#62645c] group-hover:text-[#be401f]">↗</span>
-                      </div>
-                      <p className="font-semibold text-sm text-[#242720]">Carlos Ruiz</p>
-                      <p className="text-xs text-[#62645c]">VW Golf · 8902 HNB</p>
-                      <p className="text-xs text-[#242720]">Pastillas y discos delanteros</p>
-                      <span className="inline-block bg-[#dfe9de] text-[#365838] text-[10px] font-medium px-2 py-0.5">
-                        Cliente avisado 12:30
-                      </span>
-                      <p className="text-[10px] text-[#62645c] pt-2 border-t border-[#deded4]">Marcos · Hoy, 12:30</p>
-                    </div>
-                  </div>
+                    );
+                  })}
                 </div>
                 )}
               </>
