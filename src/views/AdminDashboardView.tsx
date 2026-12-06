@@ -21,17 +21,18 @@ export function AdminDashboardView({
   onNavigateToScreen,
   initialNav = '01',
 }: AdminDashboardViewProps) {
-  // Navigation tabs: '01' (Resumen), '02' (Citas), '03' (Órdenes), '04' (Clientes), '05' (Presupuestos), '06' (Facturación), 'ajustes'
+  // Navigation tabs: '01'..'08', 'ajustes'
+  const validNavTabs = ['01', '02', '03', '04', '05', '06', '07', '08', 'ajustes'];
   const [selectedNav, setSelectedNav] = useState(() => {
     const hash = window.location.hash.replace('#', '').toLowerCase();
     if (hash.startsWith('admin-')) {
       const tab = hash.replace('admin-', '');
-      if (['01', '02', '03', '04', '05', '06', 'ajustes'].includes(tab)) {
+      if (validNavTabs.includes(tab)) {
         return tab;
       }
     }
     const saved = safeStorage.getItem('autotaller_admin_tab');
-    if (saved && ['01', '02', '03', '04', '05', '06', 'ajustes'].includes(saved)) {
+    if (saved && validNavTabs.includes(saved)) {
       return saved;
     }
     return initialNav;
@@ -47,7 +48,7 @@ export function AdminDashboardView({
       const hash = window.location.hash.replace('#', '').toLowerCase();
       if (hash.startsWith('admin-')) {
         const tab = hash.replace('admin-', '');
-        if (['01', '02', '03', '04', '05', '06', 'ajustes'].includes(tab)) {
+        if (['01', '02', '03', '04', '05', '06', '07', '08', 'ajustes'].includes(tab)) {
           setSelectedNav(tab);
         }
       }
@@ -253,6 +254,33 @@ export function AdminDashboardView({
   // States for 06 Facturación
   const [facturaTab, setFacturaTab] = useState<'todas' | 'pendientes' | 'pagadas'>('todas');
   const [selectedFacturaId, setSelectedFacturaId] = useState<string>('f-088');
+  const [facturacionPeriod, setFacturacionPeriod] = useState<'dia' | 'mes' | 'anual'>('dia');
+
+  // States for 07 Trabajadores
+  const [workersList, setWorkersList] = useState([
+    { id: 'w-1', name: 'Pablo Herrera', role: 'Mecánico Jefe', specialty: 'Motor, Transmisión y Embrague', phone: '610 112 233', bay: 'Elevador 1', activeOrders: 2, status: 'En servicio' },
+    { id: 'w-2', name: 'Marcos Jiménez', role: 'Técnico Senior', specialty: 'Diagnosis Electrónica OBD-II y Frenos', phone: '610 223 344', bay: 'Bahía 2 / Elevador 4', activeOrders: 2, status: 'En servicio' },
+    { id: 'w-3', name: 'Laura Giménez', role: 'Jefa de Taller / Recepción', specialty: 'Recepción, Presupuestos y Entrega', phone: '610 334 455', bay: 'Recepción', activeOrders: 0, status: 'Disponible' },
+    { id: 'w-4', name: 'Diego Morales', role: 'Técnico Auxiliar', specialty: 'Neumáticos, Alineación y Mantenimiento', phone: '610 445 566', bay: 'Fosa 5', activeOrders: 1, status: 'Disponible' },
+  ]);
+
+  // States for 08 Stock de Herramientas y Espacios del Taller
+  const [toolsStock, setToolsStock] = useState([
+    { id: 't-1', name: 'Escáner Diagnosis OBD-II Bosch KTS', category: 'Electrónica', qty: 3, minQty: 2, location: 'Carro Diagnosis 1', status: 'Operativo' },
+    { id: 't-2', name: 'Llave Dinamométrica Digital 20-200 Nm', category: 'Mecánica', qty: 4, minQty: 2, location: 'Tablero Principal', status: 'Operativo' },
+    { id: 't-3', name: 'Compresor Neumático Industrial 500L', category: 'Neumática', qty: 1, minQty: 1, location: 'Cuarto Técnico', status: 'Operativo' },
+    { id: 't-4', name: 'Juego Pastillas / Extractores de Embrague', category: 'Especializada', qty: 1, minQty: 2, location: 'Estantería B-2', status: 'Stock bajo' },
+    { id: 't-5', name: 'Equipo de Alineación Láser 3D', category: 'Dirección', qty: 1, minQty: 1, location: 'Bahía 2', status: 'Operativo' },
+  ]);
+
+  const [workshopSpaces, setWorkshopSpaces] = useState([
+    { id: 's-1', name: 'Elevador 1', type: 'Hidráulico 4T', assignedTech: 'Pablo Herrera', currentOrder: '#1042 · Seat León', status: 'Ocupado' },
+    { id: 's-2', name: 'Bahía 2', type: 'Diagnosis Eléctrica', assignedTech: 'Marcos Jiménez', currentOrder: '#1043 · Renault Clio', status: 'Ocupado' },
+    { id: 's-3', name: 'Elevador 3', type: 'Hidráulico 4T', assignedTech: 'Pablo Herrera', currentOrder: '#1044 · Ford Focus', status: 'Ocupado' },
+    { id: 's-4', name: 'Elevador 4', type: 'Frenos y Neumáticos', assignedTech: 'Marcos Jiménez', currentOrder: '#1045 · VW Golf', status: 'Ocupado' },
+    { id: 's-5', name: 'Fosa 5', type: 'Suspensión y Bajos', assignedTech: 'Diego Morales', currentOrder: '#1046 · Peugeot 208', status: 'Ocupado' },
+    { id: 's-6', name: 'Zona Entrega', type: 'Recepción / Salida', assignedTech: 'Laura Giménez', currentOrder: 'Disponible', status: 'Disponible' },
+  ]);
 
   // States for Ajustes
   const [ajustesTab, setAjustesTab] = useState<'general' | 'seguridad' | 'integraciones'>('general');
@@ -393,10 +421,52 @@ export function AdminDashboardView({
       delivered: true,
     },
   ]);
-  const figmaOrders = ordersList;
+  const mapRequestToOrderStatus = (reqStatus: string) => {
+    if (reqStatus === 'Confirmada') {
+      return { status: 'En diagnosis', statusBg: 'bg-[#e9e7dd]', statusText: 'text-[#62604e]', delivered: false };
+    }
+    if (reqStatus === 'En Proceso') {
+      return { status: 'En reparación', statusBg: 'bg-[#e3e8da]', statusText: 'text-[#415232]', delivered: false };
+    }
+    if (reqStatus === 'Atendida') {
+      return { status: 'Listo para entregar', statusBg: 'bg-[#dfe9de]', statusText: 'text-[#365838]', delivered: false };
+    }
+    return { status: 'Por aprobar', statusBg: 'bg-[#f4e0d5]', statusText: 'text-[#9d351c]', delivered: false };
+  };
+
+  const requestOrders = clientRequests.map((req) => {
+    const st = mapRequestToOrderStatus(req.status);
+    const timeLabel = req.created_at
+      ? new Date(req.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      : 'Reciente';
+    return {
+      id: `#WEB-${req.id}`,
+      client: req.name,
+      phone: req.phone,
+      email: 'Por registrar',
+      vehicle: req.plate ? `Vehículo · ${req.plate}` : 'Vehículo por confirmar',
+      plate: req.plate || 'Por asignar',
+      mileage: 'Por registrar',
+      work: req.description || 'Solicitud web de cliente',
+      description: req.description || 'Solicitud enviada desde el portal web de clientes.',
+      diagnosis: 'Pendiente de revisión inicial en taller.',
+      bay: 'Recepción',
+      intakeDate: `Hoy, ${timeLabel}`,
+      estimatedTotal: 'Por presupuestar',
+      status: st.status,
+      statusBg: st.statusBg,
+      statusText: st.statusText,
+      tech: 'Por asignar',
+      delivery: 'Por confirmar',
+      highlighted: req.status === 'Pendiente',
+      delivered: st.delivered,
+    };
+  });
+
+  const figmaOrders = [...requestOrders, ...ordersList];
 
   const [selectedOrderDetailId, setSelectedOrderDetailId] = useState<string | null>(null);
-  const selectedOrderDetail = ordersList.find((o) => o.id === selectedOrderDetailId) || null;
+  const selectedOrderDetail = figmaOrders.find((o) => o.id === selectedOrderDetailId) || null;
 
   const handleOpenOrderDetail = (orderId: string) => {
     setSelectedOrderDetailId(orderId);
@@ -404,6 +474,19 @@ export function AdminDashboardView({
   };
 
   const handleChangeOrderStatus = (orderId: string, newStatus: string) => {
+    if (orderId.startsWith('#WEB-')) {
+      const reqId = Number(orderId.replace('#WEB-', ''));
+      const reqStatusMap: Record<string, string> = {
+        'Por aprobar': 'Pendiente',
+        'En diagnosis': 'Confirmada',
+        'En reparación': 'En Proceso',
+        'Listo para entregar': 'Atendida',
+        Entregado: 'Atendida',
+      };
+      handleUpdateClientRequestStatus(reqId, reqStatusMap[newStatus] || 'Pendiente');
+      return;
+    }
+
     const badgeMap: Record<string, { statusBg: string; statusText: string; delivered: boolean }> = {
       'En diagnosis': { statusBg: 'bg-[#e9e7dd]', statusText: 'text-[#62604e]', delivered: false },
       'En reparación': { statusBg: 'bg-[#e3e8da]', statusText: 'text-[#415232]', delivered: false },
@@ -456,9 +539,33 @@ export function AdminDashboardView({
     { id: 'c-7', hora: '13:00', cliente: 'María Sánchez', vehiculo: 'Toyota Yaris · 3175 LPR', motivo: 'Revisión anual', estado: 'Confirmada', statusBg: 'bg-[#dfe9de]', statusText: 'text-[#365838]', tech: 'Pablo', box: 'Elevador 1' },
     { id: 'c-8', hora: '16:00', cliente: 'Sergio Díaz', vehiculo: 'Opel Corsa · 6248 KST', motivo: 'Diagnosis electrónica', estado: 'Por confirmar', statusBg: 'bg-[#f4e0d5]', statusText: 'text-[#9d351c]', tech: 'Marcos', box: 'Recepción' },
   ]);
-  const citasData = citasList;
+  const requestCitas = clientRequests.map((req) => {
+    const hora = req.created_at
+      ? new Date(req.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      : 'Hoy';
+    const estadoInfo =
+      req.status === 'Confirmada' || req.status === 'Atendida'
+        ? { estado: 'Confirmada', statusBg: 'bg-[#dfe9de]', statusText: 'text-[#365838]' }
+        : req.status === 'En Proceso'
+          ? { estado: 'Recibida', statusBg: 'bg-[#e9e7dd]', statusText: 'text-[#62645c]' }
+          : { estado: 'Por confirmar', statusBg: 'bg-[#f4e0d5]', statusText: 'text-[#9d351c]' };
+    return {
+      id: `req-${req.id}`,
+      hora,
+      cliente: req.name,
+      vehiculo: req.plate ? `Vehículo · ${req.plate}` : 'Por confirmar',
+      motivo: req.description || 'Solicitud web de cliente',
+      estado: estadoInfo.estado,
+      statusBg: estadoInfo.statusBg,
+      statusText: estadoInfo.statusText,
+      tech: 'Por asignar',
+      box: 'Recepción',
+    };
+  });
 
-  const selectedCita = citasList.find((c) => c.id === selectedCitaId) || citasList[6];
+  const citasData = [...requestCitas, ...citasList];
+
+  const selectedCita = citasData.find((c) => c.id === selectedCitaId) || citasData[0];
 
   // Data for 04 Clientes (Frame 13:342)
   const [clientsList, setClientsList] = useState([
@@ -469,9 +576,32 @@ export function AdminDashboardView({
     { id: 'cl-5', name: 'Elena Torres', car: 'Peugeot 208 · 5640 MFC', state: 'En taller', phone: '655 678 901', email: 'elena.torres@example.com', address: 'Calle Goya 73, Madrid', plate: '5640 MFC', year: 2022, make: 'Peugeot', model: '208 1.2 PureTech', mileage: '31.200 km', totalServices: 1 },
     { id: 'cl-6', name: 'María Sánchez', car: 'Toyota Yaris · 3175 LPR', state: 'Cita hoy', phone: '666 789 012', email: 'maria.sanchez@example.com', address: 'Calle Serrano 18, Madrid', plate: '3175 LPR', year: 2022, make: 'Toyota', model: 'Yaris Hybrid', mileage: '24.500 km', totalServices: 3 },
   ]);
-  const clientsData = clientsList;
+  const requestClients = clientRequests
+    .filter(
+      (req) =>
+        !clientsList.some(
+          (cl) => cl.name.toLowerCase() === req.name.toLowerCase() && cl.phone === req.phone
+        )
+    )
+    .map((req) => ({
+      id: `cl-web-${req.id}`,
+      name: req.name,
+      car: req.plate ? `Vehículo · ${req.plate}` : 'Por registrar',
+      state: req.status,
+      phone: req.phone,
+      email: 'Por registrar',
+      address: 'Por registrar',
+      plate: req.plate || 'Por asignar',
+      year: new Date().getFullYear(),
+      make: 'Vehículo',
+      model: req.description ? req.description.slice(0, 32) : 'Solicitud web',
+      mileage: 'Por registrar',
+      totalServices: 1,
+    }));
 
-  const selectedClient = clientsList.find((c) => c.id === selectedClientId) || clientsList[0];
+  const clientsData = [...requestClients, ...clientsList];
+
+  const selectedClient = clientsData.find((c) => c.id === selectedClientId) || clientsData[0];
 
   const [isEditingClient, setIsEditingClient] = useState(false);
   const [clientEditSavedMsg, setClientEditSavedMsg] = useState('');
@@ -784,6 +914,8 @@ export function AdminDashboardView({
                selectedNav === '04' ? 'Clientes y vehículos' :
                selectedNav === '05' ? 'Presupuestos' :
                selectedNav === '06' ? 'Facturación' :
+               selectedNav === '07' ? 'Trabajadores' :
+               selectedNav === '08' ? 'Herramientas y Espacios' :
                'Ajustes del taller'}
           </span>
         </div>
@@ -931,6 +1063,38 @@ export function AdminDashboardView({
                   Facturación
                 </span>
               </button>
+
+              {/* 07 Trabajadores */}
+              <button
+                onClick={() => setSelectedNav('07')}
+                className={`relative flex items-center gap-3 w-full px-3 py-2.5 text-left transition-colors cursor-pointer ${
+                  selectedNav === '07' ? 'bg-[#3a3d32] text-[#fbfaf6]' : 'text-[#d0d1c6] hover:bg-[#2c3028]'
+                }`}
+              >
+                {selectedNav === '07' && <div className="absolute left-0 top-0 bottom-0 w-[3px] bg-[#be401f]" />}
+                <span className={`text-[10px] font-mono font-medium ${selectedNav === '07' ? 'text-[#e8a38a]' : 'text-[#a5a89a]'}`}>
+                  07
+                </span>
+                <span className={`text-[13px] ${selectedNav === '07' ? 'font-semibold' : 'font-normal'}`}>
+                  Trabajadores
+                </span>
+              </button>
+
+              {/* 08 Herramientas y Espacios */}
+              <button
+                onClick={() => setSelectedNav('08')}
+                className={`relative flex items-center gap-3 w-full px-3 py-2.5 text-left transition-colors cursor-pointer ${
+                  selectedNav === '08' ? 'bg-[#3a3d32] text-[#fbfaf6]' : 'text-[#d0d1c6] hover:bg-[#2c3028]'
+                }`}
+              >
+                {selectedNav === '08' && <div className="absolute left-0 top-0 bottom-0 w-[3px] bg-[#be401f]" />}
+                <span className={`text-[10px] font-mono font-medium ${selectedNav === '08' ? 'text-[#e8a38a]' : 'text-[#a5a89a]'}`}>
+                  08
+                </span>
+                <span className={`text-[13px] ${selectedNav === '08' ? 'font-semibold' : 'font-normal'}`}>
+                  Herramientas y Espacios
+                </span>
+              </button>
             </nav>
 
             <div className="mx-6 h-px bg-[#45483e] my-5"></div>
@@ -988,6 +1152,8 @@ export function AdminDashboardView({
                  selectedNav === '04' ? 'Clientes y vehículos' :
                  selectedNav === '05' ? 'Presupuestos' :
                  selectedNav === '06' ? 'Facturación' :
+                 selectedNav === '07' ? 'Trabajadores' :
+                 selectedNav === '08' ? 'Herramientas y Espacios' :
                  'Ajustes del taller'}
               </span>
             </div>
@@ -1751,7 +1917,7 @@ export function AdminDashboardView({
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#deded4] text-xs">
-                        {ordersList.map((ord) => (
+                        {figmaOrders.map((ord) => (
                           <tr
                             key={ord.id}
                             onClick={() => handleOpenOrderDetail(ord.id)}
@@ -1787,7 +1953,7 @@ export function AdminDashboardView({
                     { status: 'Listo para entregar', borderClass: 'border-[#365838]' },
                     { status: 'Entregado', borderClass: 'border-[#64748b]' },
                   ].map((col) => {
-                    const colOrders = ordersList.filter((o) => o.status === col.status);
+                    const colOrders = figmaOrders.filter((o) => o.status === col.status);
                     return (
                       <div key={col.status} className={`bg-[#e9e9e0] p-4 flex flex-col gap-3 min-h-[464px] border-t-3 ${col.borderClass}`}>
                         <div className="flex items-center justify-between pb-2 border-b border-[#d4d3c9]">
@@ -2507,6 +2673,122 @@ export function AdminDashboardView({
                   </div>
                 </section>
 
+                {/* Estadísticas de Ganancias en Tiempo Real (Día / Mes / Anual) */}
+                <section className="bg-[#fbfaf6] border border-[#d4d3c9] p-6 shadow-xs space-y-5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#deded4]">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="w-2.5 h-2.5 rounded-full bg-[#2e7d32] animate-pulse" />
+                        <h3 className="font-['Barlow_Condensed',sans-serif] font-bold text-2xl text-[#242720] uppercase">
+                          Estadísticas de Ganancias en Tiempo Real
+                        </h3>
+                      </div>
+                      <p className="text-[11px] text-[#62645c] font-mono mt-0.5">
+                        Actualizado en vivo · Última lectura: {lastSyncTime}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center border border-[#d4d3c9] bg-[#f3f1ea] text-xs rounded-full p-0.5 self-start sm:self-auto">
+                      {(['dia', 'mes', 'anual'] as const).map((period) => (
+                        <button
+                          key={period}
+                          type="button"
+                          onClick={() => setFacturacionPeriod(period)}
+                          className={`px-4 py-1.5 font-semibold transition-colors cursor-pointer rounded-full capitalize ${
+                            facturacionPeriod === period
+                              ? 'bg-[#242720] text-white'
+                              : 'text-[#62645c] hover:text-[#242720]'
+                          }`}
+                        >
+                          {period === 'dia' ? 'Día' : period === 'mes' ? 'Mes' : 'Anual'}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {(() => {
+                    const statsByPeriod = {
+                      dia: {
+                        label: 'Hoy · Ingresos del Día',
+                        gross: '465,20 €',
+                        net: '384,46 €',
+                        margin: '+14,2% vs ayer',
+                        tickets: '2 facturas · 232,60 € ticket medio',
+                        bars: [
+                          { name: '08:00 - 11:00', amount: '183,31 €', pct: 40 },
+                          { name: '11:00 - 14:00', amount: '281,89 €', pct: 62 },
+                          { name: '14:00 - 17:00', amount: '0,00 € (en curso)', pct: 12 },
+                          { name: '17:00 - 20:00', amount: 'Estimado 215,00 €', pct: 46 },
+                        ],
+                      },
+                      mes: {
+                        label: 'Mes Actual · Balance Mensual',
+                        gross: '14.860,30 €',
+                        net: '12.281,24 €',
+                        margin: '+9,8% vs mes anterior',
+                        tickets: '54 órdenes · 275,19 € ticket medio',
+                        bars: [
+                          { name: 'Semana 1', amount: '3.420,00 €', pct: 72 },
+                          { name: 'Semana 2', amount: '4.180,50 €', pct: 88 },
+                          { name: 'Semana 3', amount: '3.890,80 €', pct: 81 },
+                          { name: 'Semana 4 (en curso)', amount: '3.369,00 €', pct: 70 },
+                        ],
+                      },
+                      anual: {
+                        label: `Año ${yearNum} · Consolidado Anual`,
+                        gross: '168.420,00 €',
+                        net: '139.190,08 €',
+                        margin: '+18,5% vs año anterior',
+                        tickets: '612 servicios · 275,20 € ticket medio',
+                        bars: [
+                          { name: 'Q1 (Ene - Mar)', amount: '38.900,00 €', pct: 76 },
+                          { name: 'Q2 (Abr - Jun)', amount: '42.450,00 €', pct: 84 },
+                          { name: 'Q3 (Jul - Sep)', amount: '41.120,00 €', pct: 81 },
+                          { name: 'Q4 (Oct - Dic)', amount: '45.950,00 €', pct: 92 },
+                        ],
+                      },
+                    }[facturacionPeriod];
+
+                    return (
+                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                        <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <div className="bg-[#f3f1ea] p-4 border border-[#d4d3c9]">
+                            <p className="text-[10px] font-bold uppercase text-[#62645c]">{statsByPeriod.label}</p>
+                            <p className="font-['Barlow_Condensed',sans-serif] font-bold text-3xl text-[#242720] mt-1">
+                              {statsByPeriod.gross}
+                            </p>
+                            <p className="text-[11px] font-semibold text-[#365838] mt-1">{statsByPeriod.margin}</p>
+                          </div>
+                          <div className="bg-[#f3f1ea] p-4 border border-[#d4d3c9]">
+                            <p className="text-[10px] font-bold uppercase text-[#62645c]">Ganancia Neta (Sin IVA)</p>
+                            <p className="font-['Barlow_Condensed',sans-serif] font-bold text-3xl text-[#be401f] mt-1">
+                              {statsByPeriod.net}
+                            </p>
+                            <p className="text-[11px] text-[#62645c] mt-1">{statsByPeriod.tickets}</p>
+                          </div>
+                        </div>
+
+                        <div className="lg:col-span-7 space-y-3">
+                          {statsByPeriod.bars.map((b) => (
+                            <div key={b.name} className="space-y-1">
+                              <div className="flex justify-between text-xs">
+                                <span className="font-semibold text-[#242720]">{b.name}</span>
+                                <span className="font-mono font-semibold text-[#242720]">{b.amount}</span>
+                              </div>
+                              <div className="w-full h-2.5 bg-[#e9e7df] overflow-hidden">
+                                <div
+                                  className="h-full bg-[#be401f] transition-all duration-500"
+                                  style={{ width: `${b.pct}%` }}
+                                />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </section>
+
                 {/* Invoices Table */}
                 <section className="bg-[#fbfaf6] border border-[#d4d3c9] shadow-xs">
                   <div className="p-6 pb-0 flex items-center justify-between border-b border-[#deded4]">
@@ -2580,6 +2862,260 @@ export function AdminDashboardView({
                           ))}
                       </tbody>
                     </table>
+                  </div>
+                </section>
+              </>
+            )}
+
+            {/* ======================================================== */}
+            {/* VIEW 07: TRABAJADORES                                     */}
+            {/* ======================================================== */}
+            {selectedNav === '07' && (
+              <>
+                <section className="space-y-6">
+                  <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                    <div>
+                      <p className="text-[#be401f] text-[11px] font-semibold tracking-[0.08em] uppercase mb-1">
+                        ESPACIO DE TRABAJO / EQUIPO TÉCNICO
+                      </p>
+                      <h2 className="font-['Barlow_Condensed',sans-serif] font-bold text-[#242720] text-3xl sm:text-[42px] leading-[57px] tracking-tight uppercase">
+                        TRABAJADORES DEL TALLER.
+                      </h2>
+                      <p className="text-[#62645c] text-[14px]">
+                        Personal activo, especialidades, bahía asignada y carga de trabajo en tiempo real.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                    <div className="bg-[#fbfaf6] border-t border-[#d4d3c9] p-4 h-[88px] flex flex-col justify-between">
+                      <p className="text-[11px] font-medium text-[#62645c]">Total Trabajadores</p>
+                      <p className="font-['Barlow_Condensed',sans-serif] font-bold text-[32px] text-[#242720]">{workersList.length}</p>
+                    </div>
+                    <div className="bg-[#fbfaf6] border-t border-[#d4d3c9] p-4 h-[88px] flex flex-col justify-between">
+                      <p className="text-[11px] font-medium text-[#62645c]">En servicio activo</p>
+                      <p className="font-['Barlow_Condensed',sans-serif] font-bold text-[32px] text-[#365838]">
+                        {workersList.filter((w) => w.status === 'En servicio').length}
+                      </p>
+                    </div>
+                    <div className="bg-[#fbfaf6] border-t border-[#d4d3c9] p-4 h-[88px] flex flex-col justify-between">
+                      <p className="text-[11px] font-medium text-[#62645c]">Disponibles</p>
+                      <p className="font-['Barlow_Condensed',sans-serif] font-bold text-[32px] text-[#242720]">
+                        {workersList.filter((w) => w.status === 'Disponible').length}
+                      </p>
+                    </div>
+                    <div className="bg-[#fbfaf6] border-t border-[#d4d3c9] p-4 h-[88px] flex flex-col justify-between">
+                      <p className="text-[11px] font-medium text-[#62645c]">Órdenes asignadas</p>
+                      <p className="font-['Barlow_Condensed',sans-serif] font-bold text-[32px] text-[#be401f]">
+                        {workersList.reduce((acc, w) => acc + w.activeOrders, 0)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="bg-[#fbfaf6] border border-[#d4d3c9] overflow-x-auto shadow-xs">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="bg-[#eeeee6] border-b border-[#deded4] text-[#62645c] text-[10px] font-semibold uppercase tracking-wider">
+                          <th className="py-3 px-4">Trabajador</th>
+                          <th className="py-3 px-4">Cargo / Rol</th>
+                          <th className="py-3 px-4">Especialidad</th>
+                          <th className="py-3 px-4">Espacio Asignado</th>
+                          <th className="py-3 px-4">Teléfono</th>
+                          <th className="py-3 px-4">Estado</th>
+                          <th className="py-3 px-4 text-right">Cambiar Estado</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#deded4]">
+                        {workersList.map((w) => (
+                          <tr key={w.id} className="hover:bg-[#f6f5ef] transition-colors">
+                            <td className="py-3.5 px-4 font-semibold text-[#242720]">{w.name}</td>
+                            <td className="py-3.5 px-4 text-[#42463d]">{w.role}</td>
+                            <td className="py-3.5 px-4 text-[#62645c]">{w.specialty}</td>
+                            <td className="py-3.5 px-4 font-mono text-[#242720]">{w.bay}</td>
+                            <td className="py-3.5 px-4 font-mono text-[#62645c]">{w.phone}</td>
+                            <td className="py-3.5 px-4">
+                              <span
+                                className={`inline-block px-2.5 py-0.5 text-[10px] font-bold uppercase rounded-full ${
+                                  w.status === 'En servicio'
+                                    ? 'bg-[#e3e8da] text-[#415232]'
+                                    : w.status === 'Disponible'
+                                      ? 'bg-[#dfe9de] text-[#365838]'
+                                      : 'bg-[#e9e7dd] text-[#62645c]'
+                                }`}
+                              >
+                                {w.status}
+                              </span>
+                            </td>
+                            <td className="py-3.5 px-4 text-right">
+                              <select
+                                value={w.status}
+                                onChange={(e) =>
+                                  setWorkersList((prev) =>
+                                    prev.map((item) => (item.id === w.id ? { ...item, status: e.target.value } : item))
+                                  )
+                                }
+                                className="bg-white border border-[#d4d3c9] px-2.5 py-1 text-[11px] font-semibold rounded-full outline-none cursor-pointer"
+                              >
+                                <option value="Disponible">Disponible</option>
+                                <option value="En servicio">En servicio</option>
+                                <option value="Descanso">Descanso</option>
+                              </select>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              </>
+            )}
+
+            {/* ======================================================== */}
+            {/* VIEW 08: STOCK DE HERRAMIENTAS Y ESPACIOS DEL TALLER      */}
+            {/* ======================================================== */}
+            {selectedNav === '08' && (
+              <>
+                <section className="space-y-8">
+                  <div>
+                    <p className="text-[#be401f] text-[11px] font-semibold tracking-[0.08em] uppercase mb-1">
+                      ESPACIO DE TRABAJO / INFRAESTRUCTURA Y EQUIPAMIENTO
+                    </p>
+                    <h2 className="font-['Barlow_Condensed',sans-serif] font-bold text-[#242720] text-3xl sm:text-[42px] leading-[57px] tracking-tight uppercase">
+                      HERRAMIENTAS Y ESPACIOS DEL TALLER.
+                    </h2>
+                    <p className="text-[#62645c] text-[14px]">
+                      Control de inventario técnico, disponibilidad de herramientas y ocupación de bahías/elevadores.
+                    </p>
+                  </div>
+
+                  {/* Espacios / Bahías del Taller */}
+                  <div className="space-y-4">
+                    <h3 className="font-['Barlow_Condensed',sans-serif] font-bold text-2xl text-[#242720] uppercase">
+                      Espacios y Bahías del Taller
+                    </h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                      {workshopSpaces.map((sp) => (
+                        <div key={sp.id} className="bg-[#fbfaf6] border border-[#d4d3c9] p-5 shadow-xs space-y-3">
+                          <div className="flex items-center justify-between">
+                            <span className="font-['Barlow_Condensed',sans-serif] font-bold text-xl text-[#242720] uppercase">
+                              {sp.name}
+                            </span>
+                            <span
+                              className={`px-2.5 py-0.5 text-[10px] font-bold uppercase rounded-full ${
+                                sp.status === 'Ocupado'
+                                  ? 'bg-[#f4e0d5] text-[#9d351c]'
+                                  : sp.status === 'Disponible'
+                                    ? 'bg-[#dfe9de] text-[#365838]'
+                                    : 'bg-[#e9e7dd] text-[#62645c]'
+                              }`}
+                            >
+                              {sp.status}
+                            </span>
+                          </div>
+                          <p className="text-xs text-[#62645c]">{sp.type}</p>
+                          <div className="pt-2 border-t border-[#deded4] text-xs space-y-1">
+                            <p className="text-[#242720]">
+                              <strong>Técnico:</strong> {sp.assignedTech}
+                            </p>
+                            <p className="text-[#62645c]">
+                              <strong>Actividad:</strong> {sp.currentOrder}
+                            </p>
+                          </div>
+                          <div className="pt-2">
+                            <select
+                              value={sp.status}
+                              onChange={(e) =>
+                                setWorkshopSpaces((prev) =>
+                                  prev.map((item) => (item.id === sp.id ? { ...item, status: e.target.value } : item))
+                                )
+                              }
+                              className="w-full bg-white border border-[#d4d3c9] px-3 py-1.5 text-xs font-semibold rounded-full outline-none cursor-pointer"
+                            >
+                              <option value="Disponible">Disponible</option>
+                              <option value="Ocupado">Ocupado</option>
+                              <option value="Mantenimiento">Mantenimiento</option>
+                            </select>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Stock de Herramientas */}
+                  <div className="bg-[#fbfaf6] border border-[#d4d3c9] p-6 shadow-xs space-y-4">
+                    <div className="flex items-center justify-between border-b border-[#deded4] pb-3">
+                      <h3 className="font-['Barlow_Condensed',sans-serif] font-bold text-2xl text-[#242720] uppercase">
+                        Stock de Herramientas y Equipos
+                      </h3>
+                      <span className="text-xs font-semibold text-[#be401f]">
+                        {toolsStock.filter((t) => t.qty < t.minQty).length} alerta(s) de stock bajo
+                      </span>
+                    </div>
+
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead>
+                          <tr className="bg-[#eeeee6] border-b border-[#deded4] text-[#62645c] text-[10px] font-semibold uppercase tracking-wider">
+                            <th className="py-2.5 px-4">Herramienta / Equipo</th>
+                            <th className="py-2.5 px-4">Categoría</th>
+                            <th className="py-2.5 px-4">Ubicación</th>
+                            <th className="py-2.5 px-4">Stock</th>
+                            <th className="py-2.5 px-4">Estado</th>
+                            <th className="py-2.5 px-4 text-right">Ajustar Stock</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#deded4]">
+                          {toolsStock.map((t) => {
+                            const isLow = t.qty < t.minQty;
+                            return (
+                              <tr key={t.id} className="hover:bg-[#f6f5ef] transition-colors">
+                                <td className="py-3 px-4 font-semibold text-[#242720]">{t.name}</td>
+                                <td className="py-3 px-4 text-[#62645c]">{t.category}</td>
+                                <td className="py-3 px-4 font-mono text-[#42463d]">{t.location}</td>
+                                <td className="py-3 px-4 font-mono font-bold text-[#242720]">
+                                  {t.qty} uds <span className="font-normal text-[#62645c]">(mín. {t.minQty})</span>
+                                </td>
+                                <td className="py-3 px-4">
+                                  <span
+                                    className={`inline-block px-2.5 py-0.5 text-[10px] font-bold uppercase rounded-full ${
+                                      isLow ? 'bg-[#fdecea] text-[#be401f]' : 'bg-[#dfe9de] text-[#365838]'
+                                    }`}
+                                  >
+                                    {isLow ? 'Stock bajo' : 'Operativo'}
+                                  </span>
+                                </td>
+                                <td className="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setToolsStock((prev) =>
+                                        prev.map((item) =>
+                                          item.id === t.id ? { ...item, qty: Math.max(0, item.qty - 1) } : item
+                                        )
+                                      )
+                                    }
+                                    className="px-2.5 py-1 border border-[#d4d3c9] hover:border-[#242720] rounded-full font-bold cursor-pointer"
+                                  >
+                                    -
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setToolsStock((prev) =>
+                                        prev.map((item) => (item.id === t.id ? { ...item, qty: item.qty + 1 } : item))
+                                      )
+                                    }
+                                    className="px-2.5 py-1 bg-[#242720] hover:bg-[#be401f] text-white rounded-full font-bold cursor-pointer"
+                                  >
+                                    +
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
                 </section>
               </>
