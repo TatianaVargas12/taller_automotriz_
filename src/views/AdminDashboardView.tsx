@@ -257,13 +257,22 @@ export function AdminDashboardView({
   const [ajustesTab, setAjustesTab] = useState<'general' | 'seguridad' | 'integraciones'>('general');
   const [savedSettingsNotice, setSavedSettingsNotice] = useState(false);
 
-  // Exact data from Figma Frame 3:2
-  const figmaOrders = [
+  // Exact data from Figma Frame 3:2 con descripción general completa por orden
+  const [ordersList, setOrdersList] = useState([
     {
       id: '#1042',
       client: 'Javier Martín',
+      phone: '611 234 567',
+      email: 'javier.martin@example.com',
       vehicle: 'Seat León · 4821 LKM',
+      plate: '4821 LKM',
+      mileage: '42.100 km',
       work: 'Cambio de aceite y filtros',
+      description: 'Mantenimiento preventivo programado de 40.000 km: sustitución de aceite sintético 5W-30, filtro de aceite, filtro de aire y revisión de niveles generales y presión de neumáticos.',
+      diagnosis: 'Aceite degradado; filtros saturados. Frenos y suspensión sin anomalías.',
+      bay: 'Elevador 1',
+      intakeDate: 'Hoy, 08:00',
+      estimatedTotal: '183,31 €',
       status: 'En reparación',
       statusBg: 'bg-[#e3e8da]',
       statusText: 'text-[#415232]',
@@ -275,8 +284,17 @@ export function AdminDashboardView({
     {
       id: '#1043',
       client: 'Lucía García',
+      phone: '622 345 678',
+      email: 'lucia.garcia@example.com',
       vehicle: 'Renault Clio · 7193 JTR',
+      plate: '7193 JTR',
+      mileage: '68.900 km',
       work: 'Testigo de motor encendido',
+      description: 'Cliente reporta encendido intermitente del testigo Check Engine en tablero acompañado de ligera pérdida de potencia en aceleración.',
+      diagnosis: 'Pendiente de lectura de códigos OBD-II y comprobación de sonda lambda y bobinas.',
+      bay: 'Bahía 2',
+      intakeDate: 'Hoy, 09:00',
+      estimatedTotal: '145,00 €',
       status: 'En diagnosis',
       statusBg: 'bg-[#e9e7dd]',
       statusText: 'text-[#62604e]',
@@ -288,8 +306,17 @@ export function AdminDashboardView({
     {
       id: '#1044',
       client: 'Ana López',
+      phone: '633 456 789',
+      email: 'ana.lopez@example.com',
       vehicle: 'Ford Focus · 2356 KPB',
+      plate: '2356 KPB',
+      mileage: '148.200 km',
       work: 'Sustitución de embrague',
+      description: 'Patinamiento del embrague al cambiar de marcha en marchas largas y vibración en el pedal al arrancar.',
+      diagnosis: 'Desgaste severo de disco de embrague y holgura en volante bimasa. Presupuesto #P-1044 enviado para aprobación.',
+      bay: 'Elevador 3',
+      intakeDate: 'Hoy, 09:30',
+      estimatedTotal: '822,80 €',
       status: 'Por aprobar',
       statusBg: 'bg-[#f4e0d5]',
       statusText: 'text-[#9d351c]',
@@ -301,8 +328,17 @@ export function AdminDashboardView({
     {
       id: '#1045',
       client: 'Carlos Ruiz',
+      phone: '644 567 890',
+      email: 'carlos.ruiz@example.com',
       vehicle: 'VW Golf · 8902 HNB',
+      plate: '8902 HNB',
+      mileage: '98.400 km',
       work: 'Pastillas y discos delanteros',
+      description: 'Sustitución de juego completo de pastillas y discos ventilados del eje delantero por desgaste límite y vibración al frenar.',
+      diagnosis: 'Trabajo finalizado y probado en carretera. Purga de circuito realizada. Listo para entrega al cliente.',
+      bay: 'Elevador 4',
+      intakeDate: 'Hoy, 10:00',
+      estimatedTotal: '281,99 €',
       status: 'Listo para entregar',
       statusBg: 'bg-[#dfe9de]',
       statusText: 'text-[#365838]',
@@ -314,8 +350,17 @@ export function AdminDashboardView({
     {
       id: '#1046',
       client: 'Elena Torres',
+      phone: '655 678 901',
+      email: 'elena.torres@example.com',
       vehicle: 'Peugeot 208 · 5640 MFC',
+      plate: '5640 MFC',
+      mileage: '31.200 km',
       work: 'Ruido en la suspensión',
+      description: 'Golpeteo metálico en tren delantero izquierdo al pasar por badenes o superficies irregulares a baja velocidad.',
+      diagnosis: 'En revisión de bieletas de barra estabilizadora, silentblocks y copela de amortiguador.',
+      bay: 'Fosa 5',
+      intakeDate: 'Hoy, 10:30',
+      estimatedTotal: '215,00 €',
       status: 'En diagnosis',
       statusBg: 'bg-[#e9e7dd]',
       statusText: 'text-[#62604e]',
@@ -327,8 +372,17 @@ export function AdminDashboardView({
     {
       id: '#1041',
       client: 'Roberto Méndez',
+      phone: '677 890 123',
+      email: 'roberto.mendez@example.com',
       vehicle: 'Audi A4 · 1289 KST',
+      plate: '1289 KST',
+      mileage: '87.500 km',
       work: 'Inspección DVI y alineación',
+      description: 'Inspección multipunto DVI completa y alineación de dirección en ambos ejes con ajuste de convergencia.',
+      diagnosis: 'Alineación corregida dentro de tolerancias OEM. Vehículo entregado al propietario sin incidencias.',
+      bay: 'Zona Entrega',
+      intakeDate: 'Ayer, 15:00',
+      estimatedTotal: '380,00 €',
       status: 'Entregado',
       statusBg: 'bg-[#e2e8f0]',
       statusText: 'text-[#475569]',
@@ -337,7 +391,41 @@ export function AdminDashboardView({
       highlighted: false,
       delivered: true,
     },
-  ];
+  ]);
+  const figmaOrders = ordersList;
+
+  const [selectedOrderDetailId, setSelectedOrderDetailId] = useState<string | null>(null);
+  const selectedOrderDetail = ordersList.find((o) => o.id === selectedOrderDetailId) || null;
+
+  const handleOpenOrderDetail = (orderId: string) => {
+    setSelectedOrderDetailId(orderId);
+    setSelectedNav('03');
+  };
+
+  const handleChangeOrderStatus = (orderId: string, newStatus: string) => {
+    const badgeMap: Record<string, { statusBg: string; statusText: string; delivered: boolean }> = {
+      'En diagnosis': { statusBg: 'bg-[#e9e7dd]', statusText: 'text-[#62604e]', delivered: false },
+      'En reparación': { statusBg: 'bg-[#e3e8da]', statusText: 'text-[#415232]', delivered: false },
+      'Por aprobar': { statusBg: 'bg-[#f4e0d5]', statusText: 'text-[#9d351c]', delivered: false },
+      'Listo para entregar': { statusBg: 'bg-[#dfe9de]', statusText: 'text-[#365838]', delivered: false },
+      Entregado: { statusBg: 'bg-[#e2e8f0]', statusText: 'text-[#475569]', delivered: true },
+    };
+    const badge = badgeMap[newStatus] || badgeMap['En diagnosis'];
+
+    setOrdersList((prev) =>
+      prev.map((o) =>
+        o.id === orderId
+          ? {
+              ...o,
+              status: newStatus,
+              statusBg: badge.statusBg,
+              statusText: badge.statusText,
+              delivered: badge.delivered,
+            }
+          : o
+      )
+    );
+  };
 
   // Filtering for 01 Resumen table
   const filteredOrders = figmaOrders.filter((order) => {
@@ -1102,7 +1190,7 @@ export function AdminDashboardView({
                         {filteredOrders.map((ord) => (
                           <tr
                             key={ord.id}
-                            onClick={() => { if (onSelectOrder) onSelectOrder(ord.id); }}
+                            onClick={() => handleOpenOrderDetail(ord.id)}
                             className={`hover:bg-[#f6f5ef] transition-colors cursor-pointer group ${ord.highlighted ? 'bg-[#f6f5ef]' : ''}`}
                           >
                             <td className="py-3 px-6 text-[12px] font-medium text-[#62645c] font-mono">{ord.id}</td>
@@ -1556,7 +1644,135 @@ export function AdminDashboardView({
                   </div>
                 </section>
 
-                {/* 4 Kanban Columns */}
+                {/* Descripción General de la Orden Seleccionada */}
+                {selectedOrderDetail && (
+                  <section className="bg-[#fbfaf6] border-2 border-[#be401f] p-6 sm:p-8 shadow-sm space-y-6">
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-4 border-b border-[#deded4]">
+                      <div>
+                        <div className="flex items-center gap-3">
+                          <span className="font-mono text-xs font-bold bg-[#242720] text-white px-2.5 py-1">
+                            ORDEN {selectedOrderDetail.id}
+                          </span>
+                          <span className={`inline-block px-3 py-1 text-xs font-semibold ${selectedOrderDetail.statusBg} ${selectedOrderDetail.statusText}`}>
+                            {selectedOrderDetail.status}
+                          </span>
+                        </div>
+                        <h3 className="font-['Barlow_Condensed',sans-serif] font-bold text-3xl text-[#242720] uppercase mt-2">
+                          {selectedOrderDetail.work}
+                        </h3>
+                        <p className="text-xs text-[#62645c] mt-0.5">
+                          Ingreso: {selectedOrderDetail.intakeDate} · Entrega estimada: {selectedOrderDetail.delivery}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <select
+                          value={selectedOrderDetail.status}
+                          onChange={(e) => handleChangeOrderStatus(selectedOrderDetail.id, e.target.value)}
+                          className="bg-white border border-[#d4d3c9] focus:border-[#be401f] px-3 py-2 text-xs font-semibold text-[#242720] outline-none rounded-full cursor-pointer"
+                        >
+                          <option value="En diagnosis">En diagnosis</option>
+                          <option value="En reparación">En reparación</option>
+                          <option value="Por aprobar">Por aprobar</option>
+                          <option value="Listo para entregar">Listo para entregar</option>
+                          <option value="Entregado">Entregado</option>
+                        </select>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedOrderDetailId(null)}
+                          className="border border-[#d4d3c9] hover:border-[#242720] text-[#62645c] hover:text-[#242720] text-xs font-semibold px-4 py-2 rounded-full transition-colors cursor-pointer"
+                        >
+                          Cerrar detalle ✕
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+                      <div className="bg-[#f3f1ea] p-4 border border-[#d4d3c9]">
+                        <p className="font-bold text-[#62645c] uppercase text-[10px]">Cliente y Contacto</p>
+                        <p className="font-semibold text-sm text-[#242720] mt-1">{selectedOrderDetail.client}</p>
+                        <p className="text-[#62645c] mt-0.5">{selectedOrderDetail.phone}</p>
+                        <p className="text-[#62645c] truncate">{selectedOrderDetail.email}</p>
+                      </div>
+                      <div className="bg-[#f3f1ea] p-4 border border-[#d4d3c9]">
+                        <p className="font-bold text-[#62645c] uppercase text-[10px]">Vehículo y Odómetro</p>
+                        <p className="font-semibold text-sm text-[#242720] mt-1">{selectedOrderDetail.vehicle}</p>
+                        <p className="text-[#62645c] mt-0.5">Matrícula: {selectedOrderDetail.plate}</p>
+                        <p className="text-[#62645c]">Kilometraje: {selectedOrderDetail.mileage}</p>
+                      </div>
+                      <div className="bg-[#f3f1ea] p-4 border border-[#d4d3c9]">
+                        <p className="font-bold text-[#62645c] uppercase text-[10px]">Asignación en Taller</p>
+                        <p className="font-semibold text-sm text-[#242720] mt-1">Técnico: {selectedOrderDetail.tech}</p>
+                        <p className="text-[#62645c] mt-0.5">Ubicación: {selectedOrderDetail.bay}</p>
+                      </div>
+                      <div className="bg-[#f3f1ea] p-4 border border-[#d4d3c9]">
+                        <p className="font-bold text-[#62645c] uppercase text-[10px]">Importe Estimado</p>
+                        <p className="font-['Barlow_Condensed',sans-serif] font-bold text-3xl text-[#be401f] mt-1">
+                          {selectedOrderDetail.estimatedTotal}
+                        </p>
+                        <p className="text-[11px] text-[#62645c]">IVA incluido</p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+                      <div className="bg-white p-4 border border-[#d4d3c9]">
+                        <p className="font-bold text-[#62645c] uppercase text-[10px] mb-1.5">
+                          Descripción General de la Orden
+                        </p>
+                        <p className="text-sm text-[#242720] leading-relaxed">{selectedOrderDetail.description}</p>
+                      </div>
+                      <div className="bg-white p-4 border border-[#d4d3c9]">
+                        <p className="font-bold text-[#62645c] uppercase text-[10px] mb-1.5">
+                          Diagnóstico Técnico y Observaciones
+                        </p>
+                        <p className="text-sm text-[#242720] leading-relaxed">{selectedOrderDetail.diagnosis}</p>
+                      </div>
+                    </div>
+                  </section>
+                )}
+
+                {ordenesView === 'lista' ? (
+                  <div className="bg-[#fbfaf6] border border-[#d4d3c9] overflow-x-auto shadow-xs">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="bg-[#eeeee6] border-b border-[#deded4] text-[#62645c] text-[10px] font-semibold uppercase tracking-wider">
+                          <th className="py-3 px-4">Folio</th>
+                          <th className="py-3 px-4">Cliente / Vehículo</th>
+                          <th className="py-3 px-4">Trabajo</th>
+                          <th className="py-3 px-4">Técnico / Bahía</th>
+                          <th className="py-3 px-4">Estado</th>
+                          <th className="py-3 px-4 text-right">Total</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#deded4] text-xs">
+                        {ordersList.map((ord) => (
+                          <tr
+                            key={ord.id}
+                            onClick={() => handleOpenOrderDetail(ord.id)}
+                            className={`hover:bg-[#f6f5ef] transition-colors cursor-pointer ${
+                              selectedOrderDetailId === ord.id ? 'bg-[#f1e7de]' : ''
+                            }`}
+                          >
+                            <td className="py-3 px-4 font-mono font-bold text-[#62645c]">{ord.id}</td>
+                            <td className="py-3 px-4">
+                              <p className="font-semibold text-[#242720]">{ord.client}</p>
+                              <p className="text-[#62645c]">{ord.vehicle}</p>
+                            </td>
+                            <td className="py-3 px-4 text-[#242720]">{ord.work}</td>
+                            <td className="py-3 px-4 text-[#62645c]">{ord.tech} · {ord.bay}</td>
+                            <td className="py-3 px-4">
+                              <span className={`inline-block px-2.5 py-1 text-[11px] font-semibold ${ord.statusBg} ${ord.statusText}`}>
+                                {ord.status}
+                              </span>
+                            </td>
+                            <td className="py-3 px-4 text-right font-mono font-semibold text-[#242720]">{ord.estimatedTotal}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                /* 4 Kanban Columns */
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                   {/* Columna: En diagnosis */}
                   <div className="bg-[#e9e9e0] p-4 flex flex-col gap-3 min-h-[464px] border-t-3 border-[#242720]">
@@ -1567,8 +1783,10 @@ export function AdminDashboardView({
 
                     {/* Card #1043 */}
                     <div
-                      onClick={() => onSelectOrder && onSelectOrder('#1043')}
-                      className="bg-[#fbfaf6] p-4 border border-[#d4d3c9] shadow-xs hover:border-[#be401f] transition-all cursor-pointer space-y-2 group"
+                      onClick={() => handleOpenOrderDetail('#1043')}
+                      className={`bg-[#fbfaf6] p-4 border shadow-xs hover:border-[#be401f] transition-all cursor-pointer space-y-2 group ${
+                        selectedOrderDetailId === '#1043' ? 'border-[#be401f] ring-1 ring-[#be401f]' : 'border-[#d4d3c9]'
+                      }`}
                     >
                       <div className="flex items-center justify-between">
                         <span className="text-[10px] font-mono font-bold text-[#62645c]">#1043</span>
@@ -1585,8 +1803,10 @@ export function AdminDashboardView({
 
                     {/* Card #1046 */}
                     <div
-                      onClick={() => onSelectOrder && onSelectOrder('#1046')}
-                      className="bg-[#fbfaf6] p-4 border border-[#d4d3c9] shadow-xs hover:border-[#be401f] transition-all cursor-pointer space-y-2 group"
+                      onClick={() => handleOpenOrderDetail('#1046')}
+                      className={`bg-[#fbfaf6] p-4 border shadow-xs hover:border-[#be401f] transition-all cursor-pointer space-y-2 group ${
+                        selectedOrderDetailId === '#1046' ? 'border-[#be401f] ring-1 ring-[#be401f]' : 'border-[#d4d3c9]'
+                      }`}
                     >
                       <div className="flex items-center justify-between">
                         <span className="text-[10px] font-mono font-bold text-[#62645c]">#1046</span>
@@ -1610,8 +1830,10 @@ export function AdminDashboardView({
                     </div>
 
                     <div
-                      onClick={() => onSelectOrder && onSelectOrder('#1042')}
-                      className="bg-[#fbfaf6] p-4 border border-[#d4d3c9] shadow-xs hover:border-[#be401f] transition-all cursor-pointer space-y-2 group"
+                      onClick={() => handleOpenOrderDetail('#1042')}
+                      className={`bg-[#fbfaf6] p-4 border shadow-xs hover:border-[#be401f] transition-all cursor-pointer space-y-2 group ${
+                        selectedOrderDetailId === '#1042' ? 'border-[#be401f] ring-1 ring-[#be401f]' : 'border-[#d4d3c9]'
+                      }`}
                     >
                       <div className="flex items-center justify-between">
                         <span className="text-[10px] font-mono font-bold text-[#62645c]">#1042</span>
@@ -1635,8 +1857,10 @@ export function AdminDashboardView({
                     </div>
 
                     <div
-                      onClick={() => onSelectOrder && onSelectOrder('#1044')}
-                      className="bg-[#fbfaf6] p-4 border border-[#d4d3c9] shadow-xs hover:border-[#be401f] transition-all cursor-pointer space-y-2 group"
+                      onClick={() => handleOpenOrderDetail('#1044')}
+                      className={`bg-[#fbfaf6] p-4 border shadow-xs hover:border-[#be401f] transition-all cursor-pointer space-y-2 group ${
+                        selectedOrderDetailId === '#1044' ? 'border-[#be401f] ring-1 ring-[#be401f]' : 'border-[#d4d3c9]'
+                      }`}
                     >
                       <div className="flex items-center justify-between">
                         <span className="text-[10px] font-mono font-bold text-[#62645c]">#1044</span>
@@ -1660,8 +1884,10 @@ export function AdminDashboardView({
                     </div>
 
                     <div
-                      onClick={() => onSelectOrder && onSelectOrder('#1045')}
-                      className="bg-[#fbfaf6] p-4 border border-[#d4d3c9] shadow-xs hover:border-[#be401f] transition-all cursor-pointer space-y-2 group"
+                      onClick={() => handleOpenOrderDetail('#1045')}
+                      className={`bg-[#fbfaf6] p-4 border shadow-xs hover:border-[#be401f] transition-all cursor-pointer space-y-2 group ${
+                        selectedOrderDetailId === '#1045' ? 'border-[#be401f] ring-1 ring-[#be401f]' : 'border-[#d4d3c9]'
+                      }`}
                     >
                       <div className="flex items-center justify-between">
                         <span className="text-[10px] font-mono font-bold text-[#62645c]">#1045</span>
@@ -1677,6 +1903,7 @@ export function AdminDashboardView({
                     </div>
                   </div>
                 </div>
+                )}
               </>
             )}
 
