@@ -79,6 +79,7 @@ export function ClientPortalView({
   const [formData, setFormData] = useState({
     nombre: '',
     telefono: '',
+    placa: '',
     descripcion: '',
   });
   const [submitted, setSubmitted] = useState(false);
@@ -92,6 +93,7 @@ export function ClientPortalView({
     const payload = {
       name: formData.nombre.trim(),
       phone: formData.telefono.trim(),
+      plate: formData.placa.trim().toUpperCase(),
       description: formData.descripcion.trim(),
     };
 
@@ -746,7 +748,7 @@ export function ClientPortalView({
                   <button
                     onClick={() => {
                       setSubmitted(false);
-                      setFormData({ nombre: '', telefono: '', descripcion: '' });
+                      setFormData({ nombre: '', telefono: '', placa: '', descripcion: '' });
                     }}
                     className="bg-[#242720] hover:bg-[#45483e] text-white text-xs font-semibold px-5 py-2.5 uppercase tracking-wider transition-colors cursor-pointer"
                   >
@@ -785,6 +787,21 @@ export function ClientPortalView({
                         className="bg-[#363930] border border-transparent focus:border-[#be401f] text-[#f3f1ea] placeholder-[#c1c3b7] text-[14px] px-4 py-3 outline-none transition-colors"
                       />
                     </div>
+                  </div>
+
+                  {/* Campo Placa */}
+                  <div className="flex flex-col gap-2">
+                    <label className="text-[12px] font-medium text-[#f3f1ea]">
+                      Placa / Matrícula del vehículo
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.placa}
+                      onChange={(e) => setFormData({ ...formData, placa: e.target.value.toUpperCase() })}
+                      placeholder="Ej: QWJ-34J o 4821 LKM"
+                      maxLength={20}
+                      className="bg-[#363930] border border-transparent focus:border-[#be401f] text-[#f3f1ea] placeholder-[#c1c3b7] text-[14px] px-4 py-3 uppercase font-mono outline-none transition-colors"
+                    />
                   </div>
 
                   {/* Campo Descripción */}

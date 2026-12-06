@@ -39,6 +39,7 @@ class ClientRequestController extends BaseApiController
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'phone' => ['required', 'string', 'max:40'],
+            'plate' => ['nullable', 'string', 'max:20'],
             'description' => ['nullable', 'string', 'max:1000'],
         ], [
             'name.required' => 'El nombre del cliente es obligatorio.',
@@ -48,6 +49,9 @@ class ClientRequestController extends BaseApiController
         $clientRequest = ClientRequest::create([
             'name' => trim((string) $validated['name']),
             'phone' => trim((string) $validated['phone']),
+            'plate' => isset($validated['plate']) && trim((string) $validated['plate']) !== ''
+                ? strtoupper(trim((string) $validated['plate']))
+                : null,
             'description' => isset($validated['description']) ? trim((string) $validated['description']) : null,
             'status' => 'Pendiente',
             'source' => 'portal_cliente',

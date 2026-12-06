@@ -121,6 +121,7 @@ export function AdminDashboardView({
     id: number;
     name: string;
     phone: string;
+    plate?: string | null;
     description: string | null;
     status: 'Pendiente' | 'Confirmada' | 'En Proceso' | 'Atendida' | string;
     created_at?: string;
@@ -1067,6 +1068,7 @@ export function AdminDashboardView({
                           </strong>
                           <span className="block text-[11px] text-[#62645c]">
                             Última solicitud: <strong>{clientRequests[0].name}</strong> ({clientRequests[0].phone})
+                            {clientRequests[0].plate ? ` · Placa: ${clientRequests[0].plate}` : ''}
                             {clientRequests[0].description ? ` · ${clientRequests[0].description}` : ''} · Actualizado {lastSyncTime}
                           </span>
                         </div>
@@ -1383,6 +1385,7 @@ export function AdminDashboardView({
                           <tr className="border-b border-[#deded4] text-[#62645c] uppercase text-[10px] tracking-wider">
                             <th className="py-2.5 pr-4">Cliente</th>
                             <th className="py-2.5 pr-4">Teléfono</th>
+                            <th className="py-2.5 pr-4">Placa</th>
                             <th className="py-2.5 pr-4">Vehículo / Motivo</th>
                             <th className="py-2.5 pr-4">Recibida</th>
                             <th className="py-2.5 pr-4">Estado</th>
@@ -1394,6 +1397,9 @@ export function AdminDashboardView({
                             <tr key={req.id} className="hover:bg-[#f3f1ea]/70 transition-colors">
                               <td className="py-3 pr-4 font-semibold text-[#242720]">{req.name}</td>
                               <td className="py-3 pr-4 font-mono text-[#42463d]">{req.phone}</td>
+                              <td className="py-3 pr-4 font-mono font-semibold text-[#242720]">
+                                {req.plate || <span className="font-normal text-[#8c8f83]">—</span>}
+                              </td>
                               <td className="py-3 pr-4 text-[#42463d] max-w-[320px]">
                                 {req.description || <span className="italic text-[#8c8f83]">Sin descripción adicional</span>}
                               </td>

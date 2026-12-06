@@ -17,12 +17,14 @@ class ClientRequestApiTest extends TestCase
         $createRes = $this->postJson('/api/v1/client-requests', [
             'name' => 'Mariana López',
             'phone' => '+573112223344',
+            'plate' => 'qwj-34j',
             'description' => 'Mazda 3 2021 - Revisión de frenos delanteros.',
         ]);
 
         $createRes->assertCreated()
             ->assertJsonPath('success', true)
             ->assertJsonPath('data.name', 'Mariana López')
+            ->assertJsonPath('data.plate', 'QWJ-34J')
             ->assertJsonPath('data.status', 'Pendiente');
 
         $requestId = $createRes->json('data.id');

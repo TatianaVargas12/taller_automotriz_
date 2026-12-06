@@ -14,6 +14,7 @@ class ClientRequest extends Model
     protected $fillable = [
         'name',
         'phone',
+        'plate',
         'description',
         'status',
         'source',
