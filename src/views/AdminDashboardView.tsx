@@ -357,7 +357,7 @@ export function AdminDashboardView({
   });
 
   // Data for 02 Citas (Frame 13:2)
-  const citasData = [
+  const [citasList, setCitasList] = useState([
     { id: 'c-1', hora: '08:00', cliente: 'Javier Martín', vehiculo: 'Seat León · 4821 LKM', motivo: 'Aceite y filtros', estado: 'Recibida', statusBg: 'bg-[#e9e7dd]', statusText: 'text-[#62645c]', tech: 'Pablo', box: 'Elevador 1' },
     { id: 'c-2', hora: '09:00', cliente: 'Lucía García', vehiculo: 'Renault Clio · 7193 JTR', motivo: 'Diagnosis de motor', estado: 'Recibida', statusBg: 'bg-[#e9e7dd]', statusText: 'text-[#62645c]', tech: 'Marcos', box: 'Bahía 2' },
     { id: 'c-3', hora: '09:30', cliente: 'Ana López', vehiculo: 'Ford Focus · 2356 KPB', motivo: 'Revisión de embrague', estado: 'Recibida', statusBg: 'bg-[#e9e7dd]', statusText: 'text-[#62645c]', tech: 'Pablo', box: 'Elevador 3' },
@@ -366,21 +366,147 @@ export function AdminDashboardView({
     { id: 'c-6', hora: '12:30', cliente: 'Carlos Ruiz', vehiculo: 'VW Golf · 8902 HNB', motivo: 'Entrega de vehículo', estado: 'Confirmada', statusBg: 'bg-[#dfe9de]', statusText: 'text-[#365838]', tech: 'Marcos', box: 'Zona Entrega' },
     { id: 'c-7', hora: '13:00', cliente: 'María Sánchez', vehiculo: 'Toyota Yaris · 3175 LPR', motivo: 'Revisión anual', estado: 'Confirmada', statusBg: 'bg-[#dfe9de]', statusText: 'text-[#365838]', tech: 'Pablo', box: 'Elevador 1' },
     { id: 'c-8', hora: '16:00', cliente: 'Sergio Díaz', vehiculo: 'Opel Corsa · 6248 KST', motivo: 'Diagnosis electrónica', estado: 'Por confirmar', statusBg: 'bg-[#f4e0d5]', statusText: 'text-[#9d351c]', tech: 'Marcos', box: 'Recepción' },
-  ];
+  ]);
+  const citasData = citasList;
 
-  const selectedCita = citasData.find((c) => c.id === selectedCitaId) || citasData[6];
+  const selectedCita = citasList.find((c) => c.id === selectedCitaId) || citasList[6];
 
   // Data for 04 Clientes (Frame 13:342)
-  const clientsData = [
+  const [clientsList, setClientsList] = useState([
     { id: 'cl-1', name: 'Javier Martín', car: 'Seat León · 4821 LKM', state: 'En taller', phone: '611 234 567', email: 'javier.martin@example.com', address: 'Calle Mayor 14, Madrid', plate: '4821 LKM', year: 2021, make: 'Seat', model: 'León 1.5 TSI', mileage: '42.100 km', totalServices: 4 },
     { id: 'cl-2', name: 'Lucía García', car: 'Renault Clio · 7193 JTR', state: 'En taller', phone: '622 345 678', email: 'lucia.garcia@example.com', address: 'Av. América 45, Madrid', plate: '7193 JTR', year: 2020, make: 'Renault', model: 'Clio 0.9 TCe', mileage: '68.900 km', totalServices: 2 },
     { id: 'cl-3', name: 'Ana López', car: 'Ford Focus · 2356 KPB', state: 'En taller', phone: '633 456 789', email: 'ana.lopez@example.com', address: 'Paseo Castellana 112, Madrid', plate: '2356 KPB', year: 2019, make: 'Ford', model: 'Focus 1.5 TDCi', mileage: '148.200 km', totalServices: 6 },
     { id: 'cl-4', name: 'Carlos Ruiz', car: 'VW Golf · 8902 HNB', state: 'En taller', phone: '644 567 890', email: 'carlos.ruiz@example.com', address: 'Calle Alcalá 280, Madrid', plate: '8902 HNB', year: 2021, make: 'Volkswagen', model: 'Golf 2.0 TDI', mileage: '98.400 km', totalServices: 5 },
     { id: 'cl-5', name: 'Elena Torres', car: 'Peugeot 208 · 5640 MFC', state: 'En taller', phone: '655 678 901', email: 'elena.torres@example.com', address: 'Calle Goya 73, Madrid', plate: '5640 MFC', year: 2022, make: 'Peugeot', model: '208 1.2 PureTech', mileage: '31.200 km', totalServices: 1 },
     { id: 'cl-6', name: 'María Sánchez', car: 'Toyota Yaris · 3175 LPR', state: 'Cita hoy', phone: '666 789 012', email: 'maria.sanchez@example.com', address: 'Calle Serrano 18, Madrid', plate: '3175 LPR', year: 2022, make: 'Toyota', model: 'Yaris Hybrid', mileage: '24.500 km', totalServices: 3 },
-  ];
+  ]);
+  const clientsData = clientsList;
 
-  const selectedClient = clientsData.find((c) => c.id === selectedClientId) || clientsData[0];
+  const selectedClient = clientsList.find((c) => c.id === selectedClientId) || clientsList[0];
+
+  const [isEditingClient, setIsEditingClient] = useState(false);
+  const [clientEditSavedMsg, setClientEditSavedMsg] = useState('');
+  const [clientEditForm, setClientEditForm] = useState({
+    name: '',
+    phone: '',
+    email: '',
+    address: '',
+    state: 'En taller',
+    make: '',
+    model: '',
+    plate: '',
+    year: 2022,
+    mileage: '',
+  });
+
+  const startEditingClient = (client: (typeof clientsList)[number]) => {
+    setClientEditForm({
+      name: client.name,
+      phone: client.phone,
+      email: client.email,
+      address: client.address,
+      state: client.state,
+      make: client.make,
+      model: client.model,
+      plate: client.plate,
+      year: client.year,
+      mileage: client.mileage,
+    });
+    setClientEditSavedMsg('');
+    setIsEditingClient(true);
+  };
+
+  const handleOpenClientEditorFromCita = (cita: (typeof citasList)[number]) => {
+    const existing = clientsList.find(
+      (cl) => cl.name.toLowerCase() === cita.cliente.toLowerCase()
+    );
+
+    if (existing) {
+      setSelectedClientId(existing.id);
+      startEditingClient(existing);
+    } else {
+      const parts = cita.vehiculo.split('·').map((s) => s.trim());
+      const makeModel = parts[0] || cita.vehiculo;
+      const plate = parts[1] || 'Por asignar';
+      const newClient = {
+        id: `cl-${Date.now()}`,
+        name: cita.cliente,
+        car: cita.vehiculo,
+        state: cita.estado,
+        phone: 'Por registrar',
+        email: `${cita.cliente.toLowerCase().replace(/\s+/g, '.')}@ejemplo.com`,
+        address: 'Por registrar',
+        plate,
+        year: new Date().getFullYear(),
+        make: makeModel.split(' ')[0] || makeModel,
+        model: makeModel.split(' ').slice(1).join(' ') || makeModel,
+        mileage: 'Por registrar',
+        totalServices: 1,
+      };
+      setClientsList((prev) => [newClient, ...prev]);
+      setSelectedClientId(newClient.id);
+      startEditingClient(newClient);
+    }
+
+    setSelectedNav('04');
+  };
+
+  const handleSaveClientEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const updatedCar = `${clientEditForm.make.trim()} ${clientEditForm.model.trim()} · ${clientEditForm.plate.trim()}`.trim();
+    const previousName = selectedClient.name;
+
+    setClientsList((prev) =>
+      prev.map((cl) =>
+        cl.id === selectedClient.id
+          ? {
+              ...cl,
+              name: clientEditForm.name.trim() || cl.name,
+              phone: clientEditForm.phone.trim() || cl.phone,
+              email: clientEditForm.email.trim() || cl.email,
+              address: clientEditForm.address.trim() || cl.address,
+              state: clientEditForm.state,
+              make: clientEditForm.make.trim() || cl.make,
+              model: clientEditForm.model.trim() || cl.model,
+              plate: clientEditForm.plate.trim() || cl.plate,
+              year: Number(clientEditForm.year) || cl.year,
+              mileage: clientEditForm.mileage.trim() || cl.mileage,
+              car: updatedCar,
+            }
+          : cl
+      )
+    );
+
+    setCitasList((prev) =>
+      prev.map((c) =>
+        c.cliente === previousName
+          ? {
+              ...c,
+              cliente: clientEditForm.name.trim() || c.cliente,
+              vehiculo: updatedCar,
+            }
+          : c
+      )
+    );
+
+    setIsEditingClient(false);
+    setClientEditSavedMsg('Datos del cliente actualizados correctamente.');
+  };
+
+  const handleCancelCita = (citaId: string) => {
+    setCitasList((prev) =>
+      prev.map((c) =>
+        c.id === citaId
+          ? {
+              ...c,
+              estado: 'Cancelada',
+              statusBg: 'bg-[#fdecea]',
+              statusText: 'text-[#be401f]',
+            }
+          : c
+      )
+    );
+  };
 
   // Data for 05 Presupuestos (Frame 13:512)
   const presupuestosData = [
@@ -1194,13 +1320,15 @@ export function AdminDashboardView({
 
                       <div className="mt-6 pt-4 border-t border-[#deded4] flex flex-col gap-2">
                         <button
-                          onClick={() => alert(`Editando cita de ${selectedCita.cliente}`)}
+                          type="button"
+                          onClick={() => handleOpenClientEditorFromCita(selectedCita)}
                           className="w-full bg-[#242720] hover:bg-[#3a3d32] text-white text-xs font-semibold py-2.5 px-6 transition-colors cursor-pointer text-center rounded-full"
                         >
                           Editar cita
                         </button>
                         <button
-                          onClick={() => alert(`Cancelando cita de ${selectedCita.cliente}`)}
+                          type="button"
+                          onClick={() => handleCancelCita(selectedCita.id)}
                           className="w-full text-[#be401f] hover:underline text-xs font-medium py-1 text-center cursor-pointer"
                         >
                           Cancelar cita
@@ -1493,44 +1621,219 @@ export function AdminDashboardView({
 
                   {/* Right Detail Card */}
                   <div className="lg:col-span-7 bg-[#fbfaf6] border border-[#d4d3c9] p-8 shadow-xs space-y-6">
-                    <div className="flex items-start justify-between border-b border-[#deded4] pb-4">
+                    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#deded4] pb-4">
                       <div>
-                        <span className="text-[11px] font-semibold text-[#be401f] tracking-wider uppercase font-mono">FICHA DE CLIENTE</span>
+                        <span className="text-[11px] font-semibold text-[#be401f] tracking-wider uppercase font-mono">
+                          {isEditingClient ? 'EDICIÓN DE DATOS DEL CLIENTE' : 'FICHA DE CLIENTE'}
+                        </span>
                         <h3 className="font-['Barlow_Condensed',sans-serif] font-bold text-3xl text-[#242720] uppercase mt-1">
                           {selectedClient.name}
                         </h3>
                       </div>
-                      <button
-                        onClick={() => alert(`Creando orden directa para ${selectedClient.name}`)}
-                        className="bg-[#242720] hover:bg-[#be401f] text-white text-xs font-semibold px-5 py-2.5 transition-colors cursor-pointer rounded-full"
-                      >
-                        + Crear orden para este cliente
-                      </button>
+                      <div className="flex items-center gap-2">
+                        {!isEditingClient && (
+                          <button
+                            type="button"
+                            onClick={() => startEditingClient(selectedClient)}
+                            className="border border-[#242720] hover:bg-[#242720] hover:text-white text-[#242720] text-xs font-semibold px-4 py-2.5 transition-colors cursor-pointer rounded-full"
+                          >
+                            Editar datos del cliente
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={onOpenNewOrder}
+                          className="bg-[#242720] hover:bg-[#be401f] text-white text-xs font-semibold px-5 py-2.5 transition-colors cursor-pointer rounded-full"
+                        >
+                          + Crear orden para este cliente
+                        </button>
+                      </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-4 text-xs">
-                      <div className="bg-[#f3f1ea] p-4 border border-[#d4d3c9]">
-                        <p className="font-bold text-[#62645c] uppercase text-[10px]">Teléfono</p>
-                        <p className="font-semibold text-sm mt-0.5">{selectedClient.phone}</p>
+                    {clientEditSavedMsg && (
+                      <div className="p-3 bg-[#dfe9de] border-l-4 border-[#365838] text-[#365838] text-xs font-medium">
+                        ✓ {clientEditSavedMsg}
                       </div>
-                      <div className="bg-[#f3f1ea] p-4 border border-[#d4d3c9]">
-                        <p className="font-bold text-[#62645c] uppercase text-[10px]">Correo Electrónico</p>
-                        <p className="font-semibold text-sm mt-0.5">{selectedClient.email}</p>
-                      </div>
-                    </div>
+                    )}
 
-                    <div>
-                      <h4 className="font-['Barlow_Condensed',sans-serif] font-bold text-xl text-[#242720] mb-2 uppercase">
-                        Vehículo Principal
-                      </h4>
-                      <div className="bg-[#f3f1ea] p-4 border border-[#d4d3c9] flex items-center justify-between">
-                        <div>
-                          <p className="font-bold text-sm text-[#242720]">{selectedClient.make} {selectedClient.model}</p>
-                          <p className="text-xs text-[#62645c]">Matrícula: {selectedClient.plate} · Año: {selectedClient.year} · Kilómetros: {selectedClient.mileage}</p>
+                    {isEditingClient ? (
+                      <form onSubmit={handleSaveClientEdit} className="space-y-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                          <div>
+                            <label className="block font-bold text-[#62645c] uppercase text-[10px] mb-1">
+                              Nombre completo
+                            </label>
+                            <input
+                              type="text"
+                              required
+                              value={clientEditForm.name}
+                              onChange={(e) => setClientEditForm({ ...clientEditForm, name: e.target.value })}
+                              className="w-full bg-white border border-[#d4d3c9] focus:border-[#be401f] px-3 py-2 text-xs text-[#242720] outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label className="block font-bold text-[#62645c] uppercase text-[10px] mb-1">
+                              Teléfono
+                            </label>
+                            <input
+                              type="text"
+                              required
+                              value={clientEditForm.phone}
+                              onChange={(e) => setClientEditForm({ ...clientEditForm, phone: e.target.value })}
+                              className="w-full bg-white border border-[#d4d3c9] focus:border-[#be401f] px-3 py-2 text-xs text-[#242720] outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label className="block font-bold text-[#62645c] uppercase text-[10px] mb-1">
+                              Correo electrónico
+                            </label>
+                            <input
+                              type="email"
+                              required
+                              value={clientEditForm.email}
+                              onChange={(e) => setClientEditForm({ ...clientEditForm, email: e.target.value })}
+                              className="w-full bg-white border border-[#d4d3c9] focus:border-[#be401f] px-3 py-2 text-xs text-[#242720] outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label className="block font-bold text-[#62645c] uppercase text-[10px] mb-1">
+                              Estado
+                            </label>
+                            <select
+                              value={clientEditForm.state}
+                              onChange={(e) => setClientEditForm({ ...clientEditForm, state: e.target.value })}
+                              className="w-full bg-white border border-[#d4d3c9] focus:border-[#be401f] px-3 py-2 text-xs text-[#242720] outline-none"
+                            >
+                              <option value="En taller">En taller</option>
+                              <option value="Cita hoy">Cita hoy</option>
+                              <option value="Confirmada">Confirmada</option>
+                              <option value="Por confirmar">Por confirmar</option>
+                              <option value="Activo">Activo</option>
+                            </select>
+                          </div>
+                          <div className="sm:col-span-2">
+                            <label className="block font-bold text-[#62645c] uppercase text-[10px] mb-1">
+                              Dirección
+                            </label>
+                            <input
+                              type="text"
+                              value={clientEditForm.address}
+                              onChange={(e) => setClientEditForm({ ...clientEditForm, address: e.target.value })}
+                              className="w-full bg-white border border-[#d4d3c9] focus:border-[#be401f] px-3 py-2 text-xs text-[#242720] outline-none"
+                            />
+                          </div>
                         </div>
-                        <span className="text-xs font-semibold text-[#be401f] bg-[#f4e0d5] px-2.5 py-1">Activo</span>
-                      </div>
-                    </div>
+
+                        <div className="pt-3 border-t border-[#deded4]">
+                          <h4 className="font-['Barlow_Condensed',sans-serif] font-bold text-lg text-[#242720] mb-3 uppercase">
+                            Datos del Vehículo Asociado
+                          </h4>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+                            <div>
+                              <label className="block font-bold text-[#62645c] uppercase text-[10px] mb-1">
+                                Marca
+                              </label>
+                              <input
+                                type="text"
+                                value={clientEditForm.make}
+                                onChange={(e) => setClientEditForm({ ...clientEditForm, make: e.target.value })}
+                                className="w-full bg-white border border-[#d4d3c9] focus:border-[#be401f] px-3 py-2 text-xs text-[#242720] outline-none"
+                              />
+                            </div>
+                            <div>
+                              <label className="block font-bold text-[#62645c] uppercase text-[10px] mb-1">
+                                Modelo
+                              </label>
+                              <input
+                                type="text"
+                                value={clientEditForm.model}
+                                onChange={(e) => setClientEditForm({ ...clientEditForm, model: e.target.value })}
+                                className="w-full bg-white border border-[#d4d3c9] focus:border-[#be401f] px-3 py-2 text-xs text-[#242720] outline-none"
+                              />
+                            </div>
+                            <div>
+                              <label className="block font-bold text-[#62645c] uppercase text-[10px] mb-1">
+                                Matrícula / Placa
+                              </label>
+                              <input
+                                type="text"
+                                value={clientEditForm.plate}
+                                onChange={(e) => setClientEditForm({ ...clientEditForm, plate: e.target.value })}
+                                className="w-full bg-white border border-[#d4d3c9] focus:border-[#be401f] px-3 py-2 text-xs text-[#242720] outline-none"
+                              />
+                            </div>
+                            <div>
+                              <label className="block font-bold text-[#62645c] uppercase text-[10px] mb-1">
+                                Año
+                              </label>
+                              <input
+                                type="number"
+                                value={clientEditForm.year}
+                                onChange={(e) => setClientEditForm({ ...clientEditForm, year: Number(e.target.value) })}
+                                className="w-full bg-white border border-[#d4d3c9] focus:border-[#be401f] px-3 py-2 text-xs text-[#242720] outline-none"
+                              />
+                            </div>
+                            <div className="sm:col-span-2">
+                              <label className="block font-bold text-[#62645c] uppercase text-[10px] mb-1">
+                                Kilometraje
+                              </label>
+                              <input
+                                type="text"
+                                value={clientEditForm.mileage}
+                                onChange={(e) => setClientEditForm({ ...clientEditForm, mileage: e.target.value })}
+                                className="w-full bg-white border border-[#d4d3c9] focus:border-[#be401f] px-3 py-2 text-xs text-[#242720] outline-none"
+                              />
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-3 pt-4 border-t border-[#deded4]">
+                          <button
+                            type="submit"
+                            className="bg-[#be401f] hover:bg-[#a63417] text-white text-xs font-semibold px-6 py-2.5 rounded-full transition-colors cursor-pointer"
+                          >
+                            Guardar cambios del cliente
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setIsEditingClient(false)}
+                            className="border border-[#d4d3c9] hover:border-[#242720] text-[#62645c] hover:text-[#242720] text-xs font-semibold px-5 py-2.5 rounded-full transition-colors cursor-pointer"
+                          >
+                            Cancelar
+                          </button>
+                        </div>
+                      </form>
+                    ) : (
+                      <>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                          <div className="bg-[#f3f1ea] p-4 border border-[#d4d3c9]">
+                            <p className="font-bold text-[#62645c] uppercase text-[10px]">Teléfono</p>
+                            <p className="font-semibold text-sm mt-0.5">{selectedClient.phone}</p>
+                          </div>
+                          <div className="bg-[#f3f1ea] p-4 border border-[#d4d3c9]">
+                            <p className="font-bold text-[#62645c] uppercase text-[10px]">Correo Electrónico</p>
+                            <p className="font-semibold text-sm mt-0.5">{selectedClient.email}</p>
+                          </div>
+                          <div className="bg-[#f3f1ea] p-4 border border-[#d4d3c9] sm:col-span-2">
+                            <p className="font-bold text-[#62645c] uppercase text-[10px]">Dirección</p>
+                            <p className="font-semibold text-sm mt-0.5">{selectedClient.address}</p>
+                          </div>
+                        </div>
+
+                        <div>
+                          <h4 className="font-['Barlow_Condensed',sans-serif] font-bold text-xl text-[#242720] mb-2 uppercase">
+                            Vehículo Principal
+                          </h4>
+                          <div className="bg-[#f3f1ea] p-4 border border-[#d4d3c9] flex items-center justify-between">
+                            <div>
+                              <p className="font-bold text-sm text-[#242720]">{selectedClient.make} {selectedClient.model}</p>
+                              <p className="text-xs text-[#62645c]">Matrícula: {selectedClient.plate} · Año: {selectedClient.year} · Kilómetros: {selectedClient.mileage}</p>
+                            </div>
+                            <span className="text-xs font-semibold text-[#be401f] bg-[#f4e0d5] px-2.5 py-1">Activo</span>
+                          </div>
+                        </div>
+                      </>
+                    )}
 
                     <div className="pt-4 border-t border-[#deded4]">
                       <h4 className="font-['Barlow_Condensed',sans-serif] font-bold text-xl text-[#242720] mb-2 uppercase">
