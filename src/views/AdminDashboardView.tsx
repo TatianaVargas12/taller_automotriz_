@@ -767,7 +767,9 @@ export function AdminDashboardView({
     .filter(
       (req) =>
         !clientsList.some(
-          (cl) => cl.name.toLowerCase() === req.name.toLowerCase() && cl.phone === req.phone
+          (cl) =>
+            cl.id === `cl-web-${req.id}` ||
+            (cl.name.toLowerCase() === req.name.toLowerCase() && cl.phone === req.phone)
         )
     )
     .map((req) => ({
@@ -862,26 +864,27 @@ export function AdminDashboardView({
     const updatedCar = `${clientEditForm.make.trim()} ${clientEditForm.model.trim()} · ${clientEditForm.plate.trim()}`.trim();
     const previousName = selectedClient.name;
 
-    setClientsList((prev) =>
-      prev.map((cl) =>
-        cl.id === selectedClient.id
-          ? {
-              ...cl,
-              name: clientEditForm.name.trim() || cl.name,
-              phone: clientEditForm.phone.trim() || cl.phone,
-              email: clientEditForm.email.trim() || cl.email,
-              address: clientEditForm.address.trim() || cl.address,
-              state: clientEditForm.state,
-              make: clientEditForm.make.trim() || cl.make,
-              model: clientEditForm.model.trim() || cl.model,
-              plate: clientEditForm.plate.trim() || cl.plate,
-              year: Number(clientEditForm.year) || cl.year,
-              mileage: clientEditForm.mileage.trim() || cl.mileage,
-              car: updatedCar,
-            }
-          : cl
-      )
-    );
+    setClientsList((prev) => {
+      const exists = prev.some((cl) => cl.id === selectedClient.id);
+      const updatedRecord = {
+        ...selectedClient,
+        name: clientEditForm.name.trim() || selectedClient.name,
+        phone: clientEditForm.phone.trim() || selectedClient.phone,
+        email: clientEditForm.email.trim() || selectedClient.email,
+        address: clientEditForm.address.trim() || selectedClient.address,
+        state: clientEditForm.state,
+        make: clientEditForm.make.trim() || selectedClient.make,
+        model: clientEditForm.model.trim() || selectedClient.model,
+        plate: clientEditForm.plate.trim() || selectedClient.plate,
+        year: Number(clientEditForm.year) || selectedClient.year,
+        mileage: clientEditForm.mileage.trim() || selectedClient.mileage,
+        car: updatedCar,
+      };
+      if (!exists) {
+        return [updatedRecord, ...prev];
+      }
+      return prev.map((cl) => (cl.id === selectedClient.id ? updatedRecord : cl));
+    });
 
     setCitasList((prev) =>
       prev.map((c) =>
@@ -914,6 +917,15 @@ export function AdminDashboardView({
     );
   };
 
+  const parseEuroAmount = (val: string): number => {
+    const cleaned = val.replace(/[^\d,.-]/g, '').replace(/\./g, '').replace(',', '.');
+    const num = parseFloat(cleaned);
+    return Number.isNaN(num) ? 0 : num;
+  };
+
+  const formatEuroAmount = (num: number): string =>
+    num.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+
   // Data for 05 Presupuestos (Frame 13:512)
   const [presupuestosList, setPresupuestosList] = useState([
     { id: 'p-1044', num: '#P-1044', client: 'Ana López', vehicle: 'Ford Focus · 2356 KPB', date: 'Hoy, 09:15', total: '680,00 €', subtotal: '680,00 €', iva: '142,80 €', totalConIva: '822,80 €', estado: 'Por aprobar', statusBg: 'bg-[#f4e0d5]', statusText: 'text-[#9d351c]', items: [{ name: 'Kit Embrague + Volante Bimasa LuK OEM', qty: 1, price: '387,50 €' }, { name: 'Mano de obra desmontaje y sustitución (4.5h x 65€)', qty: 1, price: '292,50 €' }] },
@@ -922,7 +934,57 @@ export function AdminDashboardView({
     { id: 'p-1042', num: '#P-1042', client: 'Javier Martín', vehicle: 'Seat León · 4821 LKM', date: 'Hoy, 08:30', total: '151,50 €', subtotal: '151,50 €', iva: '31,81 €', totalConIva: '183,31 €', estado: 'Aceptado', statusBg: 'bg-[#dfe9de]', statusText: 'text-[#365838]', items: [{ name: 'Aceite Sintético 5W-30 (5L)', qty: 1, price: '68,00 €' }, { name: 'Filtro aceite + habitáculo', qty: 1, price: '28,50 €' }, { name: 'Mano de obra cambio y revisión', qty: 1, price: '55,00 €' }] },
     { id: 'p-1045', num: '#P-1045', client: 'Carlos Ruiz', vehicle: 'VW Golf · 8902 HNB', date: 'Hoy, 09:00', total: '233,05 €', subtotal: '233,05 €', iva: '48,94 €', totalConIva: '281,99 €', estado: 'Aceptado', statusBg: 'bg-[#dfe9de]', statusText: 'text-[#365838]', items: [{ name: 'Pastillas y discos Brembo 330mm', qty: 1, price: '168,05 €' }, { name: 'Mano de obra sustitución y purga', qty: 1, price: '65,00 €' }] },
   ]);
-  const presupuestosData = presupuestosList;
+
+  type PresupuestoItem = (typeof presupuestosList)[number];
+  const [webPresupuestosOverrides, setWebPresupuestosOverrides] = useState<Record<string, PresupuestoItem>>(() =>
+    safeStorage.getJSON<Record<string, PresupuestoItem>>('autotaller_web_presupuestos_overrides', {})
+  );
+  useEffect(() => {
+    safeStorage.setJSON('autotaller_web_presupuestos_overrides', webPresupuestosOverrides);
+  }, [webPresupuestosOverrides]);
+
+  const requestPresupuestos: PresupuestoItem[] = clientRequests.map((req) => {
+    const id = `p-web-${req.id}`;
+    if (webPresupuestosOverrides[id]) {
+      return webPresupuestosOverrides[id];
+    }
+    const timeLabel = req.created_at
+      ? new Date(req.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      : 'Reciente';
+    const baseNum = 85;
+    const ivaNum = baseNum * 0.21;
+    const totalNum = baseNum + ivaNum;
+    const isApproved = req.status === 'En Proceso' || req.status === 'Atendida';
+    const estado = isApproved ? 'Aceptado' : 'Por aprobar';
+    const statusBadge = isApproved
+      ? { statusBg: 'bg-[#dfe9de]', statusText: 'text-[#365838]' }
+      : { statusBg: 'bg-[#f4e0d5]', statusText: 'text-[#9d351c]' };
+    return {
+      id,
+      num: `#P-WEB-${req.id}`,
+      client: req.name,
+      vehicle: req.plate ? `Vehículo · ${req.plate}` : 'Vehículo por confirmar',
+      date: `Hoy, ${timeLabel}`,
+      total: formatEuroAmount(baseNum),
+      subtotal: formatEuroAmount(baseNum),
+      iva: formatEuroAmount(ivaNum),
+      totalConIva: formatEuroAmount(totalNum),
+      estado,
+      statusBg: statusBadge.statusBg,
+      statusText: statusBadge.statusText,
+      items: [
+        {
+          name: req.description
+            ? `Diagnóstico y servicio: ${req.description}`
+            : 'Diagnóstico inicial y valoración en taller',
+          qty: 1,
+          price: formatEuroAmount(baseNum),
+        },
+      ],
+    };
+  });
+
+  const presupuestosData = [...requestPresupuestos, ...presupuestosList];
 
   const [presupuestoNotice, setPresupuestoNotice] = useState<{
     type: 'success' | 'error' | 'info';
@@ -942,18 +1004,9 @@ export function AdminDashboardView({
     items: [],
   });
 
-  const selectedPresupuesto = presupuestosList.find((p) => p.id === selectedPresupuestoId) || presupuestosList[0];
+  const selectedPresupuesto = presupuestosData.find((p) => p.id === selectedPresupuestoId) || presupuestosData[0];
 
-  const parseEuroAmount = (val: string): number => {
-    const cleaned = val.replace(/[^\d,.-]/g, '').replace(/\./g, '').replace(',', '.');
-    const num = parseFloat(cleaned);
-    return Number.isNaN(num) ? 0 : num;
-  };
-
-  const formatEuroAmount = (num: number): string =>
-    num.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
-
-  const startEditingPresupuesto = (p: (typeof presupuestosList)[number]) => {
+  const startEditingPresupuesto = (p: PresupuestoItem) => {
     setPresupuestoEditForm({
       vehicle: p.vehicle,
       estado: p.estado,
@@ -979,28 +1032,33 @@ export function AdminDashboardView({
           ? { statusBg: 'bg-[#fdecea]', statusText: 'text-[#be401f]' }
           : { statusBg: 'bg-[#f4e0d5]', statusText: 'text-[#9d351c]' };
 
-    setPresupuestosList((prev) =>
-      prev.map((item) =>
-        item.id === selectedPresupuesto.id
-          ? {
-              ...item,
-              vehicle: presupuestoEditForm.vehicle.trim() || item.vehicle,
-              estado: presupuestoEditForm.estado,
-              statusBg: statusBadge.statusBg,
-              statusText: statusBadge.statusText,
-              items: presupuestoEditForm.items.map((it) => ({
-                ...it,
-                name: it.name.trim() || 'Partida',
-                price: formatEuroAmount(parseEuroAmount(it.price)),
-              })),
-              subtotal: formatEuroAmount(subtotalNum),
-              total: formatEuroAmount(subtotalNum),
-              iva: formatEuroAmount(ivaNum),
-              totalConIva: formatEuroAmount(totalNum),
-            }
-          : item
-      )
-    );
+    const updatedPresupuesto: PresupuestoItem = {
+      ...selectedPresupuesto,
+      vehicle: presupuestoEditForm.vehicle.trim() || selectedPresupuesto.vehicle,
+      estado: presupuestoEditForm.estado,
+      statusBg: statusBadge.statusBg,
+      statusText: statusBadge.statusText,
+      items: presupuestoEditForm.items.map((it) => ({
+        ...it,
+        name: it.name.trim() || 'Partida',
+        price: formatEuroAmount(parseEuroAmount(it.price)),
+      })),
+      subtotal: formatEuroAmount(subtotalNum),
+      total: formatEuroAmount(subtotalNum),
+      iva: formatEuroAmount(ivaNum),
+      totalConIva: formatEuroAmount(totalNum),
+    };
+
+    if (selectedPresupuesto.id.startsWith('p-web-')) {
+      setWebPresupuestosOverrides((prev) => ({
+        ...prev,
+        [selectedPresupuesto.id]: updatedPresupuesto,
+      }));
+    } else {
+      setPresupuestosList((prev) =>
+        prev.map((item) => (item.id === selectedPresupuesto.id ? updatedPresupuesto : item))
+      );
+    }
 
     setIsEditingPresupuesto(false);
     setPresupuestoNotice({
@@ -1009,12 +1067,12 @@ export function AdminDashboardView({
     });
   };
 
-  const handleSendPresupuesto = (p: (typeof presupuestosList)[number]) => {
-    const matchedClient = clientsList.find(
+  const handleSendPresupuesto = (p: PresupuestoItem) => {
+    const matchedClient = clientsData.find(
       (c) => c.name.toLowerCase() === p.client.toLowerCase()
     );
     const phoneDigits = matchedClient?.phone ? matchedClient.phone.replace(/\D/g, '') : '';
-    const email = matchedClient?.email || '';
+    const email = matchedClient?.email && matchedClient.email !== 'Por registrar' ? matchedClient.email : '';
     const msg = `Hola ${p.client}, te enviamos el presupuesto ${p.num} para tu ${p.vehicle} por un total de ${p.totalConIva} (IVA incluido).`;
     const waUrl = phoneDigits
       ? `https://wa.me/${phoneDigits}?text=${encodeURIComponent(msg)}`
@@ -1030,19 +1088,22 @@ export function AdminDashboardView({
     });
   };
 
-  const handleApprovePresupuesto = (p: (typeof presupuestosList)[number]) => {
-    setPresupuestosList((prev) =>
-      prev.map((item) =>
-        item.id === p.id
-          ? {
-              ...item,
-              estado: 'Aceptado',
-              statusBg: 'bg-[#dfe9de]',
-              statusText: 'text-[#365838]',
-            }
-          : item
-      )
-    );
+  const handleApprovePresupuesto = (p: PresupuestoItem) => {
+    const approved: PresupuestoItem = {
+      ...p,
+      estado: 'Aceptado',
+      statusBg: 'bg-[#dfe9de]',
+      statusText: 'text-[#365838]',
+    };
+    if (p.id.startsWith('p-web-')) {
+      setWebPresupuestosOverrides((prev) => ({ ...prev, [p.id]: approved }));
+      const reqId = Number(p.id.replace('p-web-', ''));
+      if (!Number.isNaN(reqId)) {
+        handleUpdateClientRequestStatus(reqId, 'En Proceso');
+      }
+    } else {
+      setPresupuestosList((prev) => prev.map((item) => (item.id === p.id ? approved : item)));
+    }
     setPresupuestoNotice({
       type: 'success',
       text: `Presupuesto ${p.num} aprobado. Redirigiendo a Órdenes de trabajo...`,
@@ -1050,19 +1111,18 @@ export function AdminDashboardView({
     setSelectedNav('03');
   };
 
-  const handleRejectPresupuesto = (p: (typeof presupuestosList)[number]) => {
-    setPresupuestosList((prev) =>
-      prev.map((item) =>
-        item.id === p.id
-          ? {
-              ...item,
-              estado: 'Rechazado',
-              statusBg: 'bg-[#fdecea]',
-              statusText: 'text-[#be401f]',
-            }
-          : item
-      )
-    );
+  const handleRejectPresupuesto = (p: PresupuestoItem) => {
+    const rejected: PresupuestoItem = {
+      ...p,
+      estado: 'Rechazado',
+      statusBg: 'bg-[#fdecea]',
+      statusText: 'text-[#be401f]',
+    };
+    if (p.id.startsWith('p-web-')) {
+      setWebPresupuestosOverrides((prev) => ({ ...prev, [p.id]: rejected }));
+    } else {
+      setPresupuestosList((prev) => prev.map((item) => (item.id === p.id ? rejected : item)));
+    }
     setPresupuestoNotice({
       type: 'error',
       text: `Presupuesto ${p.num} de ${p.client} ha sido marcado como Rechazado.`,
@@ -1070,15 +1130,148 @@ export function AdminDashboardView({
   };
 
   // Data for 06 Facturación (Frame 13:682)
-  const facturasData = [
+  const [facturasList, setFacturasList] = useState([
     { id: 'f-089', num: 'F-2026-089', client: 'Carlos Ruiz', fecha: 'Hoy, 12:40', base: '233,05 €', total: '281,89 €', estado: 'Pagada', statusBg: 'bg-[#dfe9de]', statusText: 'text-[#365838]', method: 'Tarjeta TPV', items: 'Pastillas y discos delanteros' },
     { id: 'f-088', num: 'F-2026-088', client: 'Javier Martín', fecha: 'Hoy, 11:30', base: '151,50 €', total: '183,31 €', estado: 'Pendiente', statusBg: 'bg-[#f4e0d5]', statusText: 'text-[#9d351c]', method: 'Al recoger', items: 'Cambio de aceite y filtros' },
     { id: 'f-087', num: 'F-2026-087', client: 'Elena Torres', fecha: 'Ayer, 18:00', base: '264,46 €', total: '320,00 €', estado: 'Pendiente', statusBg: 'bg-[#f4e0d5]', statusText: 'text-[#9d351c]', method: 'Transferencia', items: 'Diagnosis y amortiguador' },
     { id: 'f-086', num: 'F-2026-086', client: 'Roberto Méndez', fecha: '12 nov.', base: '314,05 €', total: '380,00 €', estado: 'Pagada', statusBg: 'bg-[#dfe9de]', statusText: 'text-[#365838]', method: 'Bizum Empresas', items: 'Inspección DVI y alineación' },
     { id: 'f-085', num: 'F-2026-085', client: 'Logística Express', fecha: '10 nov.', base: '266,00 €', total: '321,86 €', estado: 'Pagada', statusBg: 'bg-[#dfe9de]', statusText: 'text-[#365838]', method: 'Transferencia 30d', items: 'Mantenimiento flota Ford Transit' },
-  ];
+  ]);
 
-  const selectedFactura = facturasData.find((f) => f.id === selectedFacturaId) || facturasData[1];
+  const [webFacturasStatusOverrides, setWebFacturasStatusOverrides] = useState<Record<string, 'Pagada' | 'Pendiente'>>(() =>
+    safeStorage.getJSON<Record<string, 'Pagada' | 'Pendiente'>>('autotaller_web_facturas_status', {})
+  );
+  useEffect(() => {
+    safeStorage.setJSON('autotaller_web_facturas_status', webFacturasStatusOverrides);
+  }, [webFacturasStatusOverrides]);
+
+  const requestFacturas = clientRequests.map((req) => {
+    const id = `f-web-${req.id}`;
+    const linkedPresupuesto = requestPresupuestos.find((p) => p.id === `p-web-${req.id}`);
+    const timeLabel = req.created_at
+      ? new Date(req.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      : 'Reciente';
+    const estado =
+      webFacturasStatusOverrides[id] ||
+      (req.status === 'Atendida' ? 'Pagada' : 'Pendiente');
+    const isPaid = estado === 'Pagada';
+    return {
+      id,
+      num: `F-${yearNum}-W${String(req.id).padStart(3, '0')}`,
+      client: req.name,
+      fecha: `Hoy, ${timeLabel}`,
+      base: linkedPresupuesto ? linkedPresupuesto.subtotal : '85,00 €',
+      total: linkedPresupuesto ? linkedPresupuesto.totalConIva : '102,85 €',
+      estado,
+      statusBg: isPaid ? 'bg-[#dfe9de]' : 'bg-[#f4e0d5]',
+      statusText: isPaid ? 'text-[#365838]' : 'text-[#9d351c]',
+      method: isPaid ? 'Tarjeta TPV' : 'Al recoger',
+      items: req.description || 'Solicitud web de cliente',
+    };
+  });
+
+  const facturasData = [...requestFacturas, ...facturasList];
+
+  const handleToggleFacturaStatus = (facturaId: string, currentEstado: string) => {
+    const nextEstado: 'Pagada' | 'Pendiente' = currentEstado === 'Pagada' ? 'Pendiente' : 'Pagada';
+    if (facturaId.startsWith('f-web-')) {
+      setWebFacturasStatusOverrides((prev) => ({ ...prev, [facturaId]: nextEstado }));
+      const reqId = Number(facturaId.replace('f-web-', ''));
+      if (!Number.isNaN(reqId) && nextEstado === 'Pagada') {
+        handleUpdateClientRequestStatus(reqId, 'Atendida');
+      }
+      return;
+    }
+    const isPaid = nextEstado === 'Pagada';
+    setFacturasList((prev) =>
+      prev.map((f) =>
+        f.id === facturaId
+          ? {
+              ...f,
+              estado: nextEstado,
+              statusBg: isPaid ? 'bg-[#dfe9de]' : 'bg-[#f4e0d5]',
+              statusText: isPaid ? 'text-[#365838]' : 'text-[#9d351c]',
+            }
+          : f
+      )
+    );
+  };
+
+  const selectedFactura = facturasData.find((f) => f.id === selectedFacturaId) || facturasData[0];
+
+  // Formulario inline para "+ Nueva cita" en 02 Citas (propaga automáticamente a todos los apartados)
+  const [showNewCitaForm, setShowNewCitaForm] = useState(false);
+  const [newCitaSubmitting, setNewCitaSubmitting] = useState(false);
+  const [newCitaNotice, setNewCitaNotice] = useState('');
+  const [newCitaForm, setNewCitaForm] = useState({
+    name: '',
+    phone: '',
+    plate: '',
+    description: '',
+  });
+
+  const handleCreateAdminCita = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newCitaForm.name.trim() || !newCitaForm.phone.trim()) return;
+    setNewCitaSubmitting(true);
+    setNewCitaNotice('');
+
+    const apiBase = window.location.protocol === 'file:' ? 'http://127.0.0.1:8000/api/v1' : '/api/v1';
+    const payload = {
+      name: newCitaForm.name.trim(),
+      phone: newCitaForm.phone.trim(),
+      plate: newCitaForm.plate.trim().toUpperCase() || null,
+      description: newCitaForm.description.trim() || 'Cita programada desde recepción',
+    };
+
+    let createdRecord: ClientRequestItem = {
+      id: Date.now(),
+      ...payload,
+      status: 'Pendiente',
+      created_at: new Date().toISOString(),
+    };
+
+    try {
+      const res = await fetch(`${apiBase}/client-requests`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.data) {
+          createdRecord = json.data;
+        }
+      }
+    } catch {
+      // Fallback local
+    }
+
+    setClientRequests((prev) => {
+      const exists = prev.some((r) => r.id === createdRecord.id);
+      const next = exists ? prev : [createdRecord, ...prev];
+      try {
+        localStorage.setItem('autotaller_client_requests', JSON.stringify(next));
+      } catch {
+        // Ignorar
+      }
+      return next;
+    });
+
+    if (typeof BroadcastChannel !== 'undefined') {
+      const ch = new BroadcastChannel('autotaller_realtime');
+      ch.postMessage({ type: 'client_request_created', payload: createdRecord });
+      ch.close();
+    }
+
+    setLastSyncTime(new Date().toLocaleTimeString());
+    setNewCitaForm({ name: '', phone: '', plate: '', description: '' });
+    setShowNewCitaForm(false);
+    setNewCitaSubmitting(false);
+    setNewCitaNotice(
+      `Cita de ${createdRecord.name} registrada y agregada automáticamente a Resumen, Citas, Órdenes, Clientes, Presupuestos y Facturación.`
+    );
+  };
 
   const handleSaveSettings = () => {
     setSavedSettingsNotice(true);
@@ -1440,23 +1633,31 @@ export function AdminDashboardView({
                     <div onClick={() => setSelectedNav('02')} className="bg-[#fbfaf6] border-t border-[#d4d3c9] p-5 shadow-xs flex flex-col justify-between h-[116px] cursor-pointer hover:border-[#242720] transition-colors">
                       <p className="text-[12px] font-medium text-[#62645c]">Citas de hoy</p>
                       <div className="flex items-baseline gap-3">
-                        <span className="font-['Barlow_Condensed',sans-serif] font-bold text-[46px] leading-none text-[#242720]">8</span>
-                        <span className="text-[11px] font-medium text-[#62645c]">3 por recibir</span>
+                        <span className="font-['Barlow_Condensed',sans-serif] font-bold text-[46px] leading-none text-[#242720]">{citasData.length}</span>
+                        <span className="text-[11px] font-medium text-[#62645c]">
+                          {citasData.filter((c) => c.estado !== 'Recibida').length} por recibir
+                        </span>
                       </div>
                     </div>
 
                     <div onClick={() => setSelectedNav('03')} className="bg-[#fbfaf6] border-t border-[#d4d3c9] p-5 shadow-xs flex flex-col justify-between h-[116px] cursor-pointer hover:border-[#242720] transition-colors">
                       <p className="text-[12px] font-medium text-[#62645c]">Vehículos en taller</p>
                       <div className="flex items-baseline gap-3">
-                        <span className="font-['Barlow_Condensed',sans-serif] font-bold text-[46px] leading-none text-[#242720]">5</span>
-                        <span className="text-[11px] font-medium text-[#62645c]">2 en diagnosis</span>
+                        <span className="font-['Barlow_Condensed',sans-serif] font-bold text-[46px] leading-none text-[#242720]">
+                          {figmaOrders.filter((o) => !o.delivered).length}
+                        </span>
+                        <span className="text-[11px] font-medium text-[#62645c]">
+                          {figmaOrders.filter((o) => o.status === 'En diagnosis').length} en diagnosis
+                        </span>
                       </div>
                     </div>
 
                     <div onClick={() => setSelectedNav('05')} className="bg-[#fbfaf6] border-t border-[#d4d3c9] p-5 shadow-xs flex flex-col justify-between h-[116px] cursor-pointer hover:border-[#242720] transition-colors">
                       <p className="text-[12px] font-medium text-[#62645c]">Por aprobar</p>
                       <div className="flex items-baseline gap-3">
-                        <span className="font-['Barlow_Condensed',sans-serif] font-bold text-[46px] leading-none text-[#242720]">3</span>
+                        <span className="font-['Barlow_Condensed',sans-serif] font-bold text-[46px] leading-none text-[#242720]">
+                          {presupuestosData.filter((p) => p.estado === 'Por aprobar').length}
+                        </span>
                         <span className="text-[11px] font-medium text-[#be401f]">Presupuestos enviados</span>
                       </div>
                     </div>
@@ -1464,7 +1665,9 @@ export function AdminDashboardView({
                     <div className="bg-[#fbfaf6] border-t border-[#d4d3c9] p-5 shadow-xs flex flex-col justify-between h-[116px]">
                       <p className="text-[12px] font-medium text-[#62645c]">Listos para entregar</p>
                       <div className="flex items-baseline gap-3">
-                        <span className="font-['Barlow_Condensed',sans-serif] font-bold text-[46px] leading-none text-[#242720]">1</span>
+                        <span className="font-['Barlow_Condensed',sans-serif] font-bold text-[46px] leading-none text-[#242720]">
+                          {figmaOrders.filter((o) => o.status === 'Listo para entregar').length}
+                        </span>
                         <span className="text-[11px] font-medium text-[#62645c]">Cliente avisado</span>
                       </div>
                     </div>
@@ -1682,31 +1885,133 @@ export function AdminDashboardView({
                     </div>
 
                     <button
-                      onClick={() => alert('Nueva Cita: Abre ventana para programar una recepción o entrega.')}
+                      type="button"
+                      onClick={() => {
+                        setShowNewCitaForm((prev) => !prev);
+                        setNewCitaNotice('');
+                      }}
                       className="bg-[#be401f] hover:bg-[#a63417] text-white font-semibold text-[13px] px-6 py-3 flex items-center gap-2 transition-colors cursor-pointer self-start sm:self-auto shadow-sm rounded-full"
                     >
-                      <span>+</span>
-                      <span>Nueva cita</span>
+                      <span>{showNewCitaForm ? '×' : '+'}</span>
+                      <span>{showNewCitaForm ? 'Cerrar formulario' : 'Nueva cita'}</span>
                     </button>
                   </div>
+
+                  {newCitaNotice && (
+                    <div className="bg-[#dfe9de] border-l-4 border-[#365838] text-[#365838] px-4 py-3 text-xs font-medium">
+                      {newCitaNotice}
+                    </div>
+                  )}
+
+                  {showNewCitaForm && (
+                    <form
+                      onSubmit={handleCreateAdminCita}
+                      className="bg-[#fbfaf6] border border-[#d4d3c9] p-6 shadow-xs space-y-4"
+                    >
+                      <div className="flex items-center justify-between border-b border-[#deded4] pb-3">
+                        <h3 className="font-['Barlow_Condensed',sans-serif] font-bold text-xl text-[#242720] uppercase">
+                          Registrar Nueva Cita y Cliente
+                        </h3>
+                        <span className="text-[11px] text-[#62645c]">
+                          Se sincroniza automáticamente con Resumen, Órdenes, Clientes, Presupuestos y Facturación
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+                        <div>
+                          <label className="block font-bold text-[#62645c] uppercase text-[10px] mb-1">
+                            Nombre del cliente *
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            value={newCitaForm.name}
+                            onChange={(e) => setNewCitaForm({ ...newCitaForm, name: e.target.value })}
+                            placeholder="Ej. Andrés Gómez"
+                            className="w-full bg-white border border-[#d4d3c9] focus:border-[#be401f] px-3 py-2 text-[#242720] outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-bold text-[#62645c] uppercase text-[10px] mb-1">
+                            Teléfono *
+                          </label>
+                          <input
+                            type="tel"
+                            required
+                            value={newCitaForm.phone}
+                            onChange={(e) => setNewCitaForm({ ...newCitaForm, phone: e.target.value })}
+                            placeholder="Ej. 612 345 678"
+                            className="w-full bg-white border border-[#d4d3c9] focus:border-[#be401f] px-3 py-2 text-[#242720] outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-bold text-[#62645c] uppercase text-[10px] mb-1">
+                            Placa / Matrícula
+                          </label>
+                          <input
+                            type="text"
+                            value={newCitaForm.plate}
+                            onChange={(e) => setNewCitaForm({ ...newCitaForm, plate: e.target.value.toUpperCase() })}
+                            placeholder="Ej. 4821 LKM"
+                            className="w-full bg-white border border-[#d4d3c9] focus:border-[#be401f] px-3 py-2 font-mono uppercase text-[#242720] outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-bold text-[#62645c] uppercase text-[10px] mb-1">
+                            Vehículo y motivo de la cita
+                          </label>
+                          <input
+                            type="text"
+                            value={newCitaForm.description}
+                            onChange={(e) => setNewCitaForm({ ...newCitaForm, description: e.target.value })}
+                            placeholder="Ej. Mazda 3 - Revisión frenos y aceite"
+                            className="w-full bg-white border border-[#d4d3c9] focus:border-[#be401f] px-3 py-2 text-[#242720] outline-none"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex justify-end gap-3 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => setShowNewCitaForm(false)}
+                          className="border border-[#d4d3c9] hover:border-[#242720] text-[#62645c] hover:text-[#242720] text-xs font-semibold px-5 py-2.5 rounded-full transition-colors cursor-pointer"
+                        >
+                          Cancelar
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={newCitaSubmitting}
+                          className="bg-[#be401f] hover:bg-[#a63417] text-white text-xs font-semibold px-6 py-2.5 rounded-full transition-colors cursor-pointer disabled:opacity-60"
+                        >
+                          {newCitaSubmitting ? 'Guardando...' : 'Guardar cita y propagar'}
+                        </button>
+                      </div>
+                    </form>
+                  )}
 
                   {/* 4 KPIs Citas */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
                     <div className="bg-[#fbfaf6] border-t border-[#d4d3c9] p-4 h-[78px] flex items-center gap-4">
-                      <span className="font-['Barlow_Condensed',sans-serif] font-bold text-[36px] text-[#242720]">8</span>
+                      <span className="font-['Barlow_Condensed',sans-serif] font-bold text-[36px] text-[#242720]">
+                        {citasData.length}
+                      </span>
                       <span className="text-[12px] font-medium text-[#62645c]">Citas de hoy</span>
                     </div>
                     <div className="bg-[#fbfaf6] border-t border-[#d4d3c9] p-4 h-[78px] flex items-center gap-4">
-                      <span className="font-['Barlow_Condensed',sans-serif] font-bold text-[36px] text-[#242720]">5</span>
+                      <span className="font-['Barlow_Condensed',sans-serif] font-bold text-[36px] text-[#242720]">
+                        {citasData.filter((c) => c.estado === 'Recibida').length}
+                      </span>
                       <span className="text-[12px] font-medium text-[#62645c]">Entradas recibidas</span>
                     </div>
                     <div className="bg-[#fbfaf6] border-t border-[#d4d3c9] p-4 h-[78px] flex items-center gap-4">
-                      <span className="font-['Barlow_Condensed',sans-serif] font-bold text-[36px] text-[#242720]">2</span>
+                      <span className="font-['Barlow_Condensed',sans-serif] font-bold text-[36px] text-[#242720]">
+                        {citasData.filter((c) => c.estado === 'Confirmada').length}
+                      </span>
                       <span className="text-[12px] font-medium text-[#62645c]">Próximas confirmadas</span>
                     </div>
                     <div className="bg-[#fbfaf6] border-t border-[#d4d3c9] p-4 h-[78px] flex items-center gap-4">
                       <span className="font-['Barlow_Condensed',sans-serif] font-bold text-[36px] text-[#242720]">
-                        {1 + pendingClientRequestsCount}
+                        {citasData.filter((c) => c.estado === 'Por confirmar').length}
                       </span>
                       <span className="text-[12px] font-medium text-[#be401f]">Por confirmar</span>
                     </div>
@@ -2542,25 +2847,49 @@ export function AdminDashboardView({
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
                     <div className="bg-[#fbfaf6] border-t border-[#d4d3c9] p-4 h-[88px] flex flex-col justify-between">
                       <p className="text-[11px] font-medium text-[#62645c]">
-                        Por aprobar · {presupuestosList.filter((p) => p.estado === 'Por aprobar').length}
+                        Por aprobar · {presupuestosData.filter((p) => p.estado === 'Por aprobar').length}
                       </p>
-                      <p className="font-['Barlow_Condensed',sans-serif] font-bold text-[32px] text-[#242720]">1.053,00 €</p>
+                      <p className="font-['Barlow_Condensed',sans-serif] font-bold text-[32px] text-[#242720]">
+                        {formatEuroAmount(
+                          presupuestosData
+                            .filter((p) => p.estado === 'Por aprobar')
+                            .reduce((acc, p) => acc + parseEuroAmount(p.subtotal), 0)
+                        )}
+                      </p>
                     </div>
                     <div className="bg-[#fbfaf6] border-t border-[#d4d3c9] p-4 h-[88px] flex flex-col justify-between">
                       <p className="text-[11px] font-medium text-[#62645c]">
-                        Aceptados · {presupuestosList.filter((p) => p.estado === 'Aceptado').length}
+                        Aceptados · {presupuestosData.filter((p) => p.estado === 'Aceptado').length}
                       </p>
-                      <p className="font-['Barlow_Condensed',sans-serif] font-bold text-[32px] text-[#242720]">465,20 €</p>
-                    </div>
-                    <div className="bg-[#fbfaf6] border-t border-[#d4d3c9] p-4 h-[88px] flex flex-col justify-between">
-                      <p className="text-[11px] font-medium text-[#62645c]">Borrador · 1</p>
-                      <p className="font-['Barlow_Condensed',sans-serif] font-bold text-[32px] text-[#242720]">98,00 €</p>
+                      <p className="font-['Barlow_Condensed',sans-serif] font-bold text-[32px] text-[#242720]">
+                        {formatEuroAmount(
+                          presupuestosData
+                            .filter((p) => p.estado === 'Aceptado')
+                            .reduce((acc, p) => acc + parseEuroAmount(p.totalConIva), 0)
+                        )}
+                      </p>
                     </div>
                     <div className="bg-[#fbfaf6] border-t border-[#d4d3c9] p-4 h-[88px] flex flex-col justify-between">
                       <p className="text-[11px] font-medium text-[#62645c]">
-                        Rechazado · {presupuestosList.filter((p) => p.estado === 'Rechazado').length}
+                        Solicitudes web · {requestPresupuestos.length}
                       </p>
-                      <p className="font-['Barlow_Condensed',sans-serif] font-bold text-[32px] text-[#242720]">210,00 €</p>
+                      <p className="font-['Barlow_Condensed',sans-serif] font-bold text-[32px] text-[#242720]">
+                        {formatEuroAmount(
+                          requestPresupuestos.reduce((acc, p) => acc + parseEuroAmount(p.totalConIva), 0)
+                        )}
+                      </p>
+                    </div>
+                    <div className="bg-[#fbfaf6] border-t border-[#d4d3c9] p-4 h-[88px] flex flex-col justify-between">
+                      <p className="text-[11px] font-medium text-[#62645c]">
+                        Rechazado · {presupuestosData.filter((p) => p.estado === 'Rechazado').length}
+                      </p>
+                      <p className="font-['Barlow_Condensed',sans-serif] font-bold text-[32px] text-[#242720]">
+                        {formatEuroAmount(
+                          presupuestosData
+                            .filter((p) => p.estado === 'Rechazado')
+                            .reduce((acc, p) => acc + parseEuroAmount(p.subtotal), 0)
+                        )}
+                      </p>
                     </div>
                   </div>
                 </section>
@@ -2575,13 +2904,13 @@ export function AdminDashboardView({
                           onClick={() => setPresupuestoTab('todos')}
                           className={`pb-1 border-b-2 ${presupuestoTab === 'todos' ? 'border-[#be401f] text-[#242720]' : 'border-transparent text-[#62645c]'}`}
                         >
-                          Todos (7)
+                          Todos ({presupuestosData.length})
                         </button>
                         <button
                           onClick={() => setPresupuestoTab('aprobar')}
                           className={`pb-1 border-b-2 ${presupuestoTab === 'aprobar' ? 'border-[#be401f] text-[#242720]' : 'border-transparent text-[#62645c]'}`}
                         >
-                          Por aprobar (3)
+                          Por aprobar ({presupuestosData.filter((p) => p.estado === 'Por aprobar').length})
                         </button>
                       </div>
                     </div>
@@ -2840,24 +3169,46 @@ export function AdminDashboardView({
                   </div>
 
                   {/* 4 KPIs Facturación */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                    <div className="bg-[#fbfaf6] border-t border-[#d4d3c9] p-4 h-[88px] flex flex-col justify-between">
-                      <p className="text-[11px] font-medium text-[#62645c]">Facturado · noviembre</p>
-                      <p className="font-['Barlow_Condensed',sans-serif] font-bold text-[32px] text-[#242720]">1.486,30 €</p>
-                    </div>
-                    <div className="bg-[#fbfaf6] border-t border-[#d4d3c9] p-4 h-[88px] flex flex-col justify-between">
-                      <p className="text-[11px] font-medium text-[#62645c]">Cobrado · noviembre</p>
-                      <p className="font-['Barlow_Condensed',sans-serif] font-bold text-[32px] text-[#242720]">983,30 €</p>
-                    </div>
-                    <div className="bg-[#fbfaf6] border-t border-[#d4d3c9] p-4 h-[88px] flex flex-col justify-between">
-                      <p className="text-[11px] font-medium text-[#62645c]">Pendiente de cobro</p>
-                      <p className="font-['Barlow_Condensed',sans-serif] font-bold text-[32px] text-[#242720]">503,00 €</p>
-                    </div>
-                    <div className="bg-[#fbfaf6] border-t border-[#d4d3c9] p-4 h-[88px] flex flex-col justify-between">
-                      <p className="text-[11px] font-medium text-[#62645c]">Vencido · incluido en pendiente</p>
-                      <p className="font-['Barlow_Condensed',sans-serif] font-bold text-[32px] text-[#be401f]">183,00 €</p>
-                    </div>
-                  </div>
+                  {(() => {
+                    const totalFacturado = facturasData.reduce((acc, f) => acc + parseEuroAmount(f.total), 0);
+                    const totalCobrado = facturasData
+                      .filter((f) => f.estado === 'Pagada')
+                      .reduce((acc, f) => acc + parseEuroAmount(f.total), 0);
+                    const totalPendiente = facturasData
+                      .filter((f) => f.estado === 'Pendiente')
+                      .reduce((acc, f) => acc + parseEuroAmount(f.total), 0);
+                    const totalSolicitudesWeb = requestFacturas.reduce((acc, f) => acc + parseEuroAmount(f.total), 0);
+                    return (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                        <div className="bg-[#fbfaf6] border-t border-[#d4d3c9] p-4 h-[88px] flex flex-col justify-between">
+                          <p className="text-[11px] font-medium text-[#62645c]">Facturado · {monthLower}</p>
+                          <p className="font-['Barlow_Condensed',sans-serif] font-bold text-[32px] text-[#242720]">
+                            {formatEuroAmount(totalFacturado)}
+                          </p>
+                        </div>
+                        <div className="bg-[#fbfaf6] border-t border-[#d4d3c9] p-4 h-[88px] flex flex-col justify-between">
+                          <p className="text-[11px] font-medium text-[#62645c]">Cobrado · {monthLower}</p>
+                          <p className="font-['Barlow_Condensed',sans-serif] font-bold text-[32px] text-[#242720]">
+                            {formatEuroAmount(totalCobrado)}
+                          </p>
+                        </div>
+                        <div className="bg-[#fbfaf6] border-t border-[#d4d3c9] p-4 h-[88px] flex flex-col justify-between">
+                          <p className="text-[11px] font-medium text-[#62645c]">Pendiente de cobro</p>
+                          <p className="font-['Barlow_Condensed',sans-serif] font-bold text-[32px] text-[#242720]">
+                            {formatEuroAmount(totalPendiente)}
+                          </p>
+                        </div>
+                        <div className="bg-[#fbfaf6] border-t border-[#d4d3c9] p-4 h-[88px] flex flex-col justify-between">
+                          <p className="text-[11px] font-medium text-[#62645c]">
+                            Nuevas citas web ({requestFacturas.length})
+                          </p>
+                          <p className="font-['Barlow_Condensed',sans-serif] font-bold text-[32px] text-[#be401f]">
+                            {formatEuroAmount(totalSolicitudesWeb)}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </section>
 
                 {/* Estadísticas de Ganancias en Tiempo Real (Día / Mes / Anual) */}
@@ -2894,44 +3245,64 @@ export function AdminDashboardView({
                   </div>
 
                   {(() => {
+                    const extraGross = requestFacturas.reduce((acc, f) => acc + parseEuroAmount(f.total), 0);
+                    const extraNet = requestFacturas.reduce((acc, f) => acc + parseEuroAmount(f.base), 0);
+                    const extraCount = requestFacturas.length;
+
+                    const diaGross = 465.2 + extraGross;
+                    const diaNet = 384.46 + extraNet;
+                    const diaCount = 2 + extraCount;
+
+                    const mesGross = 14860.3 + extraGross;
+                    const mesNet = 12281.24 + extraNet;
+                    const mesCount = 54 + extraCount;
+
+                    const anualGross = 168420.0 + extraGross;
+                    const anualNet = 139190.08 + extraNet;
+                    const anualCount = 612 + extraCount;
+
                     const statsByPeriod = {
                       dia: {
                         label: 'Hoy · Ingresos del Día',
-                        gross: '465,20 €',
-                        net: '384,46 €',
+                        gross: formatEuroAmount(diaGross),
+                        net: formatEuroAmount(diaNet),
                         margin: '+14,2% vs ayer',
-                        tickets: '2 facturas · 232,60 € ticket medio',
+                        tickets: `${diaCount} facturas · ${formatEuroAmount(diaGross / diaCount)} ticket medio`,
                         bars: [
                           { name: '08:00 - 11:00', amount: '183,31 €', pct: 40 },
                           { name: '11:00 - 14:00', amount: '281,89 €', pct: 62 },
-                          { name: '14:00 - 17:00', amount: '0,00 € (en curso)', pct: 12 },
+                          {
+                            name: '14:00 - 17:00 (nuevas citas)',
+                            amount: extraGross > 0 ? formatEuroAmount(extraGross) : '0,00 € (en curso)',
+                            pct: extraGross > 0 ? Math.min(95, Math.max(22, Math.round((extraGross / diaGross) * 100))) : 12,
+                          },
                           { name: '17:00 - 20:00', amount: 'Estimado 215,00 €', pct: 46 },
                         ],
                       },
                       mes: {
                         label: 'Mes Actual · Balance Mensual',
-                        gross: '14.860,30 €',
-                        net: '12.281,24 €',
+                        gross: formatEuroAmount(mesGross),
+                        net: formatEuroAmount(mesNet),
                         margin: '+9,8% vs mes anterior',
-                        tickets: '54 órdenes · 275,19 € ticket medio',
+                        tickets: `${mesCount} órdenes · ${formatEuroAmount(mesGross / mesCount)} ticket medio`,
                         bars: [
                           { name: 'Semana 1', amount: '3.420,00 €', pct: 72 },
                           { name: 'Semana 2', amount: '4.180,50 €', pct: 88 },
                           { name: 'Semana 3', amount: '3.890,80 €', pct: 81 },
-                          { name: 'Semana 4 (en curso)', amount: '3.369,00 €', pct: 70 },
+                          { name: 'Semana 4 (en curso)', amount: formatEuroAmount(3369 + extraGross), pct: Math.min(98, 70 + extraCount * 3) },
                         ],
                       },
                       anual: {
                         label: `Año ${yearNum} · Consolidado Anual`,
-                        gross: '168.420,00 €',
-                        net: '139.190,08 €',
+                        gross: formatEuroAmount(anualGross),
+                        net: formatEuroAmount(anualNet),
                         margin: '+18,5% vs año anterior',
-                        tickets: '612 servicios · 275,20 € ticket medio',
+                        tickets: `${anualCount} servicios · ${formatEuroAmount(anualGross / anualCount)} ticket medio`,
                         bars: [
                           { name: 'Q1 (Ene - Mar)', amount: '38.900,00 €', pct: 76 },
                           { name: 'Q2 (Abr - Jun)', amount: '42.450,00 €', pct: 84 },
                           { name: 'Q3 (Jul - Sep)', amount: '41.120,00 €', pct: 81 },
-                          { name: 'Q4 (Oct - Dic)', amount: '45.950,00 €', pct: 92 },
+                          { name: 'Q4 (Oct - Dic)', amount: formatEuroAmount(45950 + extraGross), pct: 92 },
                         ],
                       },
                     }[facturacionPeriod];
@@ -2984,19 +3355,19 @@ export function AdminDashboardView({
                         onClick={() => setFacturaTab('todas')}
                         className={`pb-1 border-b-2 ${facturaTab === 'todas' ? 'border-[#be401f] text-[#242720]' : 'border-transparent text-[#62645c]'}`}
                       >
-                        Todas (6)
+                        Todas ({facturasData.length})
                       </button>
                       <button
                         onClick={() => setFacturaTab('pendientes')}
                         className={`pb-1 border-b-2 ${facturaTab === 'pendientes' ? 'border-[#be401f] text-[#242720]' : 'border-transparent text-[#62645c]'}`}
                       >
-                        Pendientes (2)
+                        Pendientes ({facturasData.filter((f) => f.estado === 'Pendiente').length})
                       </button>
                       <button
                         onClick={() => setFacturaTab('pagadas')}
                         className={`pb-1 border-b-2 ${facturaTab === 'pagadas' ? 'border-[#be401f] text-[#242720]' : 'border-transparent text-[#62645c]'}`}
                       >
-                        Pagadas (4)
+                        Pagadas ({facturasData.filter((f) => f.estado === 'Pagada').length})
                       </button>
                     </div>
 
@@ -3018,6 +3389,7 @@ export function AdminDashboardView({
                           <th className="py-2.5 px-6">BASE</th>
                           <th className="py-2.5 px-6">TOTAL</th>
                           <th className="py-2.5 px-6">ESTADO</th>
+                          <th className="py-2.5 px-6 text-right">ACCIÓN</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#deded4]">
@@ -3036,7 +3408,10 @@ export function AdminDashboardView({
                               }`}
                             >
                               <td className="py-3 px-6 font-mono font-bold text-xs text-[#242720]">{f.num}</td>
-                              <td className="py-3 px-6 text-sm font-semibold text-[#242720]">{f.client}</td>
+                              <td className="py-3 px-6">
+                                <p className="text-sm font-semibold text-[#242720]">{f.client}</p>
+                                <p className="text-[11px] text-[#62645c]">{f.items}</p>
+                              </td>
                               <td className="py-3 px-6 text-xs text-[#62645c]">{f.fecha}</td>
                               <td className="py-3 px-6 font-mono text-xs text-[#62645c]">{f.base}</td>
                               <td className="py-3 px-6 font-mono font-bold text-sm text-[#242720]">{f.total}</td>
@@ -3044,6 +3419,18 @@ export function AdminDashboardView({
                                 <span className={`inline-block px-3 py-1 text-xs font-semibold ${f.statusBg} ${f.statusText}`}>
                                   {f.estado}
                                 </span>
+                              </td>
+                              <td className="py-3 px-6 text-right">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleToggleFacturaStatus(f.id, f.estado);
+                                  }}
+                                  className="text-[11px] font-semibold text-[#242720] hover:text-[#be401f] border border-[#d4d3c9] hover:border-[#be401f] px-3 py-1 rounded-full transition-colors cursor-pointer"
+                                >
+                                  {f.estado === 'Pagada' ? 'Marcar pendiente' : 'Registrar cobro'}
+                                </button>
                               </td>
                             </tr>
                           ))}
