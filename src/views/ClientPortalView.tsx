@@ -138,7 +138,9 @@ export function ClientPortalView({
     try {
       const existingRaw = localStorage.getItem('autotaller_client_requests');
       const existing = existingRaw ? JSON.parse(existingRaw) : [];
-      const updated = [createdItem, ...(Array.isArray(existing) ? existing : [])].slice(0, 50);
+      const list = Array.isArray(existing) ? existing : [];
+      const deduped = list.filter((item: { id?: number }) => item?.id !== createdItem.id);
+      const updated = [createdItem, ...deduped];
       localStorage.setItem('autotaller_client_requests', JSON.stringify(updated));
       if (typeof BroadcastChannel !== 'undefined') {
         const ch = new BroadcastChannel('autotaller_realtime');

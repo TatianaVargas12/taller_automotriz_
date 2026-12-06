@@ -128,15 +128,53 @@ export function AdminDashboardView({
     created_at?: string;
   }
 
+  const mergeClientRequests = (
+    localItems: ClientRequestItem[],
+    serverItems: ClientRequestItem[]
+  ): ClientRequestItem[] => {
+    const byId = new Map<number, ClientRequestItem>();
+    for (const item of localItems) {
+      if (item && typeof item.id !== 'undefined') {
+        byId.set(item.id, item);
+      }
+    }
+    for (const item of serverItems) {
+      if (item && typeof item.id !== 'undefined') {
+        byId.set(item.id, item);
+      }
+    }
+    return Array.from(byId.values()).sort((a, b) => {
+      const timeA = a.created_at ? new Date(a.created_at).getTime() : 0;
+      const timeB = b.created_at ? new Date(b.created_at).getTime() : 0;
+      if (timeA !== timeB) return timeB - timeA;
+      return b.id - a.id;
+    });
+  };
+
   const [clientRequests, setClientRequests] = useState<ClientRequestItem[]>(() => {
     try {
       const raw = localStorage.getItem('autotaller_client_requests');
-      return raw ? JSON.parse(raw) : [];
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
     } catch {
       return [];
     }
   });
   const [lastSyncTime, setLastSyncTime] = useState<string>(() => new Date().toLocaleTimeString());
+
+  // Persistir siempre las citas/solicitudes en localStorage sin sobrescribir ni borrar existentes
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('autotaller_client_requests');
+      const existing = raw ? JSON.parse(raw) : [];
+      const merged = Array.isArray(existing)
+        ? mergeClientRequests(existing, clientRequests)
+        : clientRequests;
+      localStorage.setItem('autotaller_client_requests', JSON.stringify(merged));
+    } catch {
+      // Ignorar
+    }
+  }, [clientRequests]);
 
   useEffect(() => {
     const apiBase = window.location.protocol === 'file:' ? 'http://127.0.0.1:8000/api/v1' : '/api/v1';
@@ -148,22 +186,39 @@ export function AdminDashboardView({
         });
         if (res.ok) {
           const json = await res.json();
-          const items: ClientRequestItem[] = json?.data?.items ?? [];
-          if (Array.isArray(items)) {
-            setClientRequests(items);
+          const serverItems: ClientRequestItem[] = json?.data?.items ?? [];
+          if (Array.isArray(serverItems)) {
+            setClientRequests((prev) => {
+              let stored: ClientRequestItem[] = [];
+              try {
+                const raw = localStorage.getItem('autotaller_client_requests');
+                const parsed = raw ? JSON.parse(raw) : [];
+                if (Array.isArray(parsed)) stored = parsed;
+              } catch {
+                // Ignorar
+              }
+              const localCombined = mergeClientRequests(stored, prev);
+              const merged = mergeClientRequests(localCombined, serverItems);
+              try {
+                localStorage.setItem('autotaller_client_requests', JSON.stringify(merged));
+              } catch {
+                // Ignorar
+              }
+              return merged;
+            });
             setLastSyncTime(new Date().toLocaleTimeString());
-            try {
-              localStorage.setItem('autotaller_client_requests', JSON.stringify(items));
-            } catch {
-              // Ignorar
-            }
           }
         }
       } catch {
-        // Fallback local si no hay conexión
+        // Fallback local si no hay conexión: mantener citas existentes sin borrarlas
         try {
           const raw = localStorage.getItem('autotaller_client_requests');
-          if (raw) setClientRequests(JSON.parse(raw));
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+              setClientRequests((prev) => mergeClientRequests(prev, parsed));
+            }
+          }
         } catch {
           // Ignorar
         }
@@ -178,10 +233,7 @@ export function AdminDashboardView({
       channel = new BroadcastChannel('autotaller_realtime');
       channel.onmessage = (ev) => {
         if (ev?.data?.type === 'client_request_created' && ev.data.payload) {
-          setClientRequests((prev) => {
-            const exists = prev.some((r) => r.id === ev.data.payload.id);
-            return exists ? prev : [ev.data.payload, ...prev];
-          });
+          setClientRequests((prev) => mergeClientRequests(prev, [ev.data.payload]));
           setLastSyncTime(new Date().toLocaleTimeString());
         } else if (ev?.data?.type === 'client_request_updated' && ev.data.payload) {
           setClientRequests((prev) =>
@@ -194,8 +246,11 @@ export function AdminDashboardView({
     const handleStorage = (e: StorageEvent) => {
       if (e.key === 'autotaller_client_requests' && e.newValue) {
         try {
-          setClientRequests(JSON.parse(e.newValue));
-          setLastSyncTime(new Date().toLocaleTimeString());
+          const parsed = JSON.parse(e.newValue);
+          if (Array.isArray(parsed)) {
+            setClientRequests((prev) => mergeClientRequests(prev, parsed));
+            setLastSyncTime(new Date().toLocaleTimeString());
+          }
         } catch {
           // Ignorar
         }
@@ -211,7 +266,15 @@ export function AdminDashboardView({
   }, []);
 
   const handleUpdateClientRequestStatus = async (id: number, status: string) => {
-    setClientRequests((prev) => prev.map((r) => (r.id === id ? { ...r, status } : r)));
+    setClientRequests((prev) => {
+      const next = prev.map((r) => (r.id === id ? { ...r, status } : r));
+      try {
+        localStorage.setItem('autotaller_client_requests', JSON.stringify(next));
+      } catch {
+        // Ignorar
+      }
+      return next;
+    });
     const apiBase = window.location.protocol === 'file:' ? 'http://127.0.0.1:8000/api/v1' : '/api/v1';
     try {
       const res = await fetch(`${apiBase}/client-requests/${id}/status`, {
@@ -228,7 +291,7 @@ export function AdminDashboardView({
         }
       }
     } catch {
-      // Actualización local ya aplicada
+      // Actualización local ya aplicada y guardada en localStorage
     }
   };
 
@@ -257,7 +320,7 @@ export function AdminDashboardView({
   const [facturacionPeriod, setFacturacionPeriod] = useState<'dia' | 'mes' | 'anual'>('dia');
 
   // States for 07 Trabajadores
-  const [workersList, setWorkersList] = useState([
+  const defaultWorkersList = [
     { id: 'w-1', name: 'Pablo Herrera', role: 'Mecánico Jefe', specialty: 'Motor, Transmisión y Embrague', phone: '610 112 233', email: 'pablo.herrera@autotaller.pro', bay: 'Elevador 1', activeOrders: 2, status: 'En servicio' },
     { id: 'w-2', name: 'Marcos Jiménez', role: 'Técnico Senior', specialty: 'Diagnosis Electrónica OBD-II y Frenos', phone: '610 223 344', email: 'marcos.jimenez@autotaller.pro', bay: 'Bahía 2', activeOrders: 2, status: 'En servicio' },
     { id: 'w-3', name: 'Laura Giménez', role: 'Jefa de Taller / Recepción', specialty: 'Recepción, Presupuestos y Entrega', phone: '610 334 455', email: 'laura.gimenez@autotaller.pro', bay: 'Zona Entrega', activeOrders: 0, status: 'Disponible' },
@@ -266,7 +329,13 @@ export function AdminDashboardView({
     { id: 'w-6', name: 'Camila Rojas', role: 'Asesora de Servicio', specialty: 'Atención al Cliente, Citas y Facturación', phone: '610 667 788', email: 'camila.rojas@autotaller.pro', bay: 'Zona Entrega', activeOrders: 0, status: 'Disponible' },
     { id: 'w-7', name: 'Mateo Navarro', role: 'Técnico de Frenos y Tren', specialty: 'Frenos ABS, Amortiguadores y Dirección', phone: '610 778 899', email: 'mateo.navarro@autotaller.pro', bay: 'Elevador 4', activeOrders: 1, status: 'En servicio' },
     { id: 'w-8', name: 'Sofía Mendoza', role: 'Técnica de Mantenimiento', specialty: 'Aceite, Filtros, Climatización y DVI', phone: '610 889 900', email: 'sofia.mendoza@autotaller.pro', bay: 'Elevador 3', activeOrders: 0, status: 'Descanso' },
-  ]);
+  ];
+  const [workersList, setWorkersList] = useState(() =>
+    safeStorage.getJSON('autotaller_workers_list', defaultWorkersList)
+  );
+  useEffect(() => {
+    safeStorage.setJSON('autotaller_workers_list', workersList);
+  }, [workersList]);
   const [workerFormMode, setWorkerFormMode] = useState<'add' | 'edit' | null>(null);
   const [editingWorkerId, setEditingWorkerId] = useState<string | null>(null);
   const [workerNotice, setWorkerNotice] = useState('');
@@ -371,7 +440,7 @@ export function AdminDashboardView({
   };
 
   // States for 08 Stock de Herramientas y Espacios del Taller
-  const [toolsStock, setToolsStock] = useState([
+  const defaultToolsStock = [
     { id: 't-1', name: 'Escáner Diagnosis OBD-II Bosch KTS', category: 'Electrónica', qty: 3, minQty: 2, location: 'Carro Diagnosis 1', status: 'Operativo' },
     { id: 't-2', name: 'Llave Dinamométrica Digital 20-200 Nm', category: 'Mecánica', qty: 4, minQty: 2, location: 'Tablero Principal', status: 'Operativo' },
     { id: 't-3', name: 'Compresor Neumático Industrial 500L', category: 'Neumática', qty: 1, minQty: 1, location: 'Cuarto Técnico', status: 'Operativo' },
@@ -384,7 +453,13 @@ export function AdminDashboardView({
     { id: 't-10', name: 'Purgador Automático de Frenos ABS', category: 'Hidráulica', qty: 2, minQty: 1, location: 'Elevador 4', status: 'Operativo' },
     { id: 't-11', name: 'Kit de Calado de Distribución Multimarcas', category: 'Especializada', qty: 3, minQty: 2, location: 'Estantería A-1', status: 'Operativo' },
     { id: 't-12', name: 'Guantes Dieléctricos 1000V + Kit Híbridos', category: 'Seguridad', qty: 2, minQty: 3, location: 'Armario EPI', status: 'Stock bajo' },
-  ]);
+  ];
+  const [toolsStock, setToolsStock] = useState(() =>
+    safeStorage.getJSON('autotaller_tools_stock', defaultToolsStock)
+  );
+  useEffect(() => {
+    safeStorage.setJSON('autotaller_tools_stock', toolsStock);
+  }, [toolsStock]);
 
   const [toolSearch, setToolSearch] = useState('');
   const [toolCategoryFilter, setToolCategoryFilter] = useState('Todas');
@@ -460,21 +535,27 @@ export function AdminDashboardView({
     setEditingToolId(null);
   };
 
-  const [workshopSpaces, setWorkshopSpaces] = useState([
+  const defaultWorkshopSpaces = [
     { id: 's-1', name: 'Elevador 1', type: 'Hidráulico 4T', assignedTech: 'Pablo Herrera', currentOrder: '#1042 · Seat León', status: 'Ocupado' },
     { id: 's-2', name: 'Bahía 2', type: 'Diagnosis Eléctrica', assignedTech: 'Marcos Jiménez', currentOrder: '#1043 · Renault Clio', status: 'Ocupado' },
     { id: 's-3', name: 'Elevador 3', type: 'Hidráulico 4T', assignedTech: 'Pablo Herrera', currentOrder: '#1044 · Ford Focus', status: 'Ocupado' },
     { id: 's-4', name: 'Elevador 4', type: 'Frenos y Neumáticos', assignedTech: 'Marcos Jiménez', currentOrder: '#1045 · VW Golf', status: 'Ocupado' },
     { id: 's-5', name: 'Fosa 5', type: 'Suspensión y Bajos', assignedTech: 'Diego Morales', currentOrder: '#1046 · Peugeot 208', status: 'Ocupado' },
     { id: 's-6', name: 'Zona Entrega', type: 'Recepción / Salida', assignedTech: 'Laura Giménez', currentOrder: 'Disponible', status: 'Disponible' },
-  ]);
+  ];
+  const [workshopSpaces, setWorkshopSpaces] = useState(() =>
+    safeStorage.getJSON('autotaller_workshop_spaces', defaultWorkshopSpaces)
+  );
+  useEffect(() => {
+    safeStorage.setJSON('autotaller_workshop_spaces', workshopSpaces);
+  }, [workshopSpaces]);
 
   // States for Ajustes
   const [ajustesTab, setAjustesTab] = useState<'general' | 'seguridad' | 'integraciones'>('general');
   const [savedSettingsNotice, setSavedSettingsNotice] = useState(false);
 
   // Exact data from Figma Frame 3:2 con descripción general completa por orden
-  const [ordersList, setOrdersList] = useState([
+  const defaultOrdersList = [
     {
       id: '#1042',
       client: 'Javier Martín',
@@ -607,7 +688,13 @@ export function AdminDashboardView({
       highlighted: false,
       delivered: true,
     },
-  ]);
+  ];
+  const [ordersList, setOrdersList] = useState(() =>
+    safeStorage.getJSON('autotaller_orders_list', defaultOrdersList)
+  );
+  useEffect(() => {
+    safeStorage.setJSON('autotaller_orders_list', ordersList);
+  }, [ordersList]);
   const mapRequestToOrderStatus = (reqStatus: string) => {
     if (reqStatus === 'Confirmada') {
       return { status: 'En diagnosis', statusBg: 'bg-[#e9e7dd]', statusText: 'text-[#62604e]', delivered: false };
@@ -716,7 +803,7 @@ export function AdminDashboardView({
   });
 
   // Data for 02 Citas (Frame 13:2)
-  const [citasList, setCitasList] = useState([
+  const defaultCitasList = [
     { id: 'c-1', hora: '08:00', cliente: 'Javier Martín', vehiculo: 'Seat León · 4821 LKM', motivo: 'Aceite y filtros', estado: 'Recibida', statusBg: 'bg-[#e9e7dd]', statusText: 'text-[#62645c]', tech: 'Pablo', box: 'Elevador 1' },
     { id: 'c-2', hora: '09:00', cliente: 'Lucía García', vehiculo: 'Renault Clio · 7193 JTR', motivo: 'Diagnosis de motor', estado: 'Recibida', statusBg: 'bg-[#e9e7dd]', statusText: 'text-[#62645c]', tech: 'Marcos', box: 'Bahía 2' },
     { id: 'c-3', hora: '09:30', cliente: 'Ana López', vehiculo: 'Ford Focus · 2356 KPB', motivo: 'Revisión de embrague', estado: 'Recibida', statusBg: 'bg-[#e9e7dd]', statusText: 'text-[#62645c]', tech: 'Pablo', box: 'Elevador 3' },
@@ -725,7 +812,13 @@ export function AdminDashboardView({
     { id: 'c-6', hora: '12:30', cliente: 'Carlos Ruiz', vehiculo: 'VW Golf · 8902 HNB', motivo: 'Entrega de vehículo', estado: 'Confirmada', statusBg: 'bg-[#dfe9de]', statusText: 'text-[#365838]', tech: 'Marcos', box: 'Zona Entrega' },
     { id: 'c-7', hora: '13:00', cliente: 'María Sánchez', vehiculo: 'Toyota Yaris · 3175 LPR', motivo: 'Revisión anual', estado: 'Confirmada', statusBg: 'bg-[#dfe9de]', statusText: 'text-[#365838]', tech: 'Pablo', box: 'Elevador 1' },
     { id: 'c-8', hora: '16:00', cliente: 'Sergio Díaz', vehiculo: 'Opel Corsa · 6248 KST', motivo: 'Diagnosis electrónica', estado: 'Por confirmar', statusBg: 'bg-[#f4e0d5]', statusText: 'text-[#9d351c]', tech: 'Marcos', box: 'Recepción' },
-  ]);
+  ];
+  const [citasList, setCitasList] = useState(() =>
+    safeStorage.getJSON('autotaller_citas_list', defaultCitasList)
+  );
+  useEffect(() => {
+    safeStorage.setJSON('autotaller_citas_list', citasList);
+  }, [citasList]);
   const requestCitas = clientRequests.map((req) => {
     const hora = req.created_at
       ? new Date(req.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -755,14 +848,20 @@ export function AdminDashboardView({
   const selectedCita = citasData.find((c) => c.id === selectedCitaId) || citasData[0];
 
   // Data for 04 Clientes (Frame 13:342)
-  const [clientsList, setClientsList] = useState([
+  const defaultClientsList = [
     { id: 'cl-1', name: 'Javier Martín', car: 'Seat León · 4821 LKM', state: 'En taller', phone: '611 234 567', email: 'javier.martin@example.com', address: 'Calle Mayor 14, Madrid', plate: '4821 LKM', year: 2021, make: 'Seat', model: 'León 1.5 TSI', mileage: '42.100 km', totalServices: 4 },
     { id: 'cl-2', name: 'Lucía García', car: 'Renault Clio · 7193 JTR', state: 'En taller', phone: '622 345 678', email: 'lucia.garcia@example.com', address: 'Av. América 45, Madrid', plate: '7193 JTR', year: 2020, make: 'Renault', model: 'Clio 0.9 TCe', mileage: '68.900 km', totalServices: 2 },
     { id: 'cl-3', name: 'Ana López', car: 'Ford Focus · 2356 KPB', state: 'En taller', phone: '633 456 789', email: 'ana.lopez@example.com', address: 'Paseo Castellana 112, Madrid', plate: '2356 KPB', year: 2019, make: 'Ford', model: 'Focus 1.5 TDCi', mileage: '148.200 km', totalServices: 6 },
     { id: 'cl-4', name: 'Carlos Ruiz', car: 'VW Golf · 8902 HNB', state: 'En taller', phone: '644 567 890', email: 'carlos.ruiz@example.com', address: 'Calle Alcalá 280, Madrid', plate: '8902 HNB', year: 2021, make: 'Volkswagen', model: 'Golf 2.0 TDI', mileage: '98.400 km', totalServices: 5 },
     { id: 'cl-5', name: 'Elena Torres', car: 'Peugeot 208 · 5640 MFC', state: 'En taller', phone: '655 678 901', email: 'elena.torres@example.com', address: 'Calle Goya 73, Madrid', plate: '5640 MFC', year: 2022, make: 'Peugeot', model: '208 1.2 PureTech', mileage: '31.200 km', totalServices: 1 },
     { id: 'cl-6', name: 'María Sánchez', car: 'Toyota Yaris · 3175 LPR', state: 'Cita hoy', phone: '666 789 012', email: 'maria.sanchez@example.com', address: 'Calle Serrano 18, Madrid', plate: '3175 LPR', year: 2022, make: 'Toyota', model: 'Yaris Hybrid', mileage: '24.500 km', totalServices: 3 },
-  ]);
+  ];
+  const [clientsList, setClientsList] = useState(() =>
+    safeStorage.getJSON('autotaller_clients_list', defaultClientsList)
+  );
+  useEffect(() => {
+    safeStorage.setJSON('autotaller_clients_list', clientsList);
+  }, [clientsList]);
   const requestClients = clientRequests
     .filter(
       (req) =>
@@ -927,13 +1026,19 @@ export function AdminDashboardView({
     num.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
 
   // Data for 05 Presupuestos (Frame 13:512)
-  const [presupuestosList, setPresupuestosList] = useState([
+  const defaultPresupuestosList = [
     { id: 'p-1044', num: '#P-1044', client: 'Ana López', vehicle: 'Ford Focus · 2356 KPB', date: 'Hoy, 09:15', total: '680,00 €', subtotal: '680,00 €', iva: '142,80 €', totalConIva: '822,80 €', estado: 'Por aprobar', statusBg: 'bg-[#f4e0d5]', statusText: 'text-[#9d351c]', items: [{ name: 'Kit Embrague + Volante Bimasa LuK OEM', qty: 1, price: '387,50 €' }, { name: 'Mano de obra desmontaje y sustitución (4.5h x 65€)', qty: 1, price: '292,50 €' }] },
     { id: 'p-1048', num: '#P-1048', client: 'Marta Romero', vehicle: 'Citroën C3 · 9021 KMD', date: 'Ayer, 17:30', total: '245,00 €', subtotal: '245,00 €', iva: '51,45 €', totalConIva: '296,45 €', estado: 'Por aprobar', statusBg: 'bg-[#f4e0d5]', statusText: 'text-[#9d351c]', items: [{ name: 'Juego de amortiguadores delanteros Monroe', qty: 1, price: '165,00 €' }, { name: 'Mano de obra alineación y montaje (1.2h x 65€)', qty: 1, price: '80,00 €' }] },
     { id: 'p-1049', num: '#P-1049', client: 'Diego Navarro', vehicle: 'Seat Ibiza · 3314 JHG', date: '14 nov.', total: '128,00 €', subtotal: '128,00 €', iva: '26,88 €', totalConIva: '154,88 €', estado: 'Por aprobar', statusBg: 'bg-[#f4e0d5]', statusText: 'text-[#9d351c]', items: [{ name: 'Batería 70Ah Start-Stop Varta', qty: 1, price: '98,00 €' }, { name: 'Codificación BMS y sustitución', qty: 1, price: '30,00 €' }] },
     { id: 'p-1042', num: '#P-1042', client: 'Javier Martín', vehicle: 'Seat León · 4821 LKM', date: 'Hoy, 08:30', total: '151,50 €', subtotal: '151,50 €', iva: '31,81 €', totalConIva: '183,31 €', estado: 'Aceptado', statusBg: 'bg-[#dfe9de]', statusText: 'text-[#365838]', items: [{ name: 'Aceite Sintético 5W-30 (5L)', qty: 1, price: '68,00 €' }, { name: 'Filtro aceite + habitáculo', qty: 1, price: '28,50 €' }, { name: 'Mano de obra cambio y revisión', qty: 1, price: '55,00 €' }] },
     { id: 'p-1045', num: '#P-1045', client: 'Carlos Ruiz', vehicle: 'VW Golf · 8902 HNB', date: 'Hoy, 09:00', total: '233,05 €', subtotal: '233,05 €', iva: '48,94 €', totalConIva: '281,99 €', estado: 'Aceptado', statusBg: 'bg-[#dfe9de]', statusText: 'text-[#365838]', items: [{ name: 'Pastillas y discos Brembo 330mm', qty: 1, price: '168,05 €' }, { name: 'Mano de obra sustitución y purga', qty: 1, price: '65,00 €' }] },
-  ]);
+  ];
+  const [presupuestosList, setPresupuestosList] = useState(() =>
+    safeStorage.getJSON('autotaller_presupuestos_list', defaultPresupuestosList)
+  );
+  useEffect(() => {
+    safeStorage.setJSON('autotaller_presupuestos_list', presupuestosList);
+  }, [presupuestosList]);
 
   type PresupuestoItem = (typeof presupuestosList)[number];
   const [webPresupuestosOverrides, setWebPresupuestosOverrides] = useState<Record<string, PresupuestoItem>>(() =>
@@ -1130,13 +1235,19 @@ export function AdminDashboardView({
   };
 
   // Data for 06 Facturación (Frame 13:682)
-  const [facturasList, setFacturasList] = useState([
+  const defaultFacturasList = [
     { id: 'f-089', num: 'F-2026-089', client: 'Carlos Ruiz', fecha: 'Hoy, 12:40', base: '233,05 €', total: '281,89 €', estado: 'Pagada', statusBg: 'bg-[#dfe9de]', statusText: 'text-[#365838]', method: 'Tarjeta TPV', items: 'Pastillas y discos delanteros' },
     { id: 'f-088', num: 'F-2026-088', client: 'Javier Martín', fecha: 'Hoy, 11:30', base: '151,50 €', total: '183,31 €', estado: 'Pendiente', statusBg: 'bg-[#f4e0d5]', statusText: 'text-[#9d351c]', method: 'Al recoger', items: 'Cambio de aceite y filtros' },
     { id: 'f-087', num: 'F-2026-087', client: 'Elena Torres', fecha: 'Ayer, 18:00', base: '264,46 €', total: '320,00 €', estado: 'Pendiente', statusBg: 'bg-[#f4e0d5]', statusText: 'text-[#9d351c]', method: 'Transferencia', items: 'Diagnosis y amortiguador' },
     { id: 'f-086', num: 'F-2026-086', client: 'Roberto Méndez', fecha: '12 nov.', base: '314,05 €', total: '380,00 €', estado: 'Pagada', statusBg: 'bg-[#dfe9de]', statusText: 'text-[#365838]', method: 'Bizum Empresas', items: 'Inspección DVI y alineación' },
     { id: 'f-085', num: 'F-2026-085', client: 'Logística Express', fecha: '10 nov.', base: '266,00 €', total: '321,86 €', estado: 'Pagada', statusBg: 'bg-[#dfe9de]', statusText: 'text-[#365838]', method: 'Transferencia 30d', items: 'Mantenimiento flota Ford Transit' },
-  ]);
+  ];
+  const [facturasList, setFacturasList] = useState(() =>
+    safeStorage.getJSON('autotaller_facturas_list', defaultFacturasList)
+  );
+  useEffect(() => {
+    safeStorage.setJSON('autotaller_facturas_list', facturasList);
+  }, [facturasList]);
 
   const [webFacturasStatusOverrides, setWebFacturasStatusOverrides] = useState<Record<string, 'Pagada' | 'Pendiente'>>(() =>
     safeStorage.getJSON<Record<string, 'Pagada' | 'Pendiente'>>('autotaller_web_facturas_status', {})
