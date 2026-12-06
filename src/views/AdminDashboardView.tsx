@@ -258,11 +258,117 @@ export function AdminDashboardView({
 
   // States for 07 Trabajadores
   const [workersList, setWorkersList] = useState([
-    { id: 'w-1', name: 'Pablo Herrera', role: 'Mecánico Jefe', specialty: 'Motor, Transmisión y Embrague', phone: '610 112 233', bay: 'Elevador 1', activeOrders: 2, status: 'En servicio' },
-    { id: 'w-2', name: 'Marcos Jiménez', role: 'Técnico Senior', specialty: 'Diagnosis Electrónica OBD-II y Frenos', phone: '610 223 344', bay: 'Bahía 2 / Elevador 4', activeOrders: 2, status: 'En servicio' },
-    { id: 'w-3', name: 'Laura Giménez', role: 'Jefa de Taller / Recepción', specialty: 'Recepción, Presupuestos y Entrega', phone: '610 334 455', bay: 'Recepción', activeOrders: 0, status: 'Disponible' },
-    { id: 'w-4', name: 'Diego Morales', role: 'Técnico Auxiliar', specialty: 'Neumáticos, Alineación y Mantenimiento', phone: '610 445 566', bay: 'Fosa 5', activeOrders: 1, status: 'Disponible' },
+    { id: 'w-1', name: 'Pablo Herrera', role: 'Mecánico Jefe', specialty: 'Motor, Transmisión y Embrague', phone: '610 112 233', email: 'pablo.herrera@autotaller.pro', bay: 'Elevador 1', activeOrders: 2, status: 'En servicio' },
+    { id: 'w-2', name: 'Marcos Jiménez', role: 'Técnico Senior', specialty: 'Diagnosis Electrónica OBD-II y Frenos', phone: '610 223 344', email: 'marcos.jimenez@autotaller.pro', bay: 'Bahía 2', activeOrders: 2, status: 'En servicio' },
+    { id: 'w-3', name: 'Laura Giménez', role: 'Jefa de Taller / Recepción', specialty: 'Recepción, Presupuestos y Entrega', phone: '610 334 455', email: 'laura.gimenez@autotaller.pro', bay: 'Zona Entrega', activeOrders: 0, status: 'Disponible' },
+    { id: 'w-4', name: 'Diego Morales', role: 'Técnico Especialista', specialty: 'Neumáticos, Alineación y Suspensión', phone: '610 445 566', email: 'diego.morales@autotaller.pro', bay: 'Fosa 5', activeOrders: 1, status: 'En servicio' },
+    { id: 'w-5', name: 'Andrés Castellanos', role: 'Electricista Automotriz', specialty: 'Centralitas ECU, Alternadores y Baterías', phone: '610 556 677', email: 'andres.castellanos@autotaller.pro', bay: 'Bahía 2', activeOrders: 1, status: 'Disponible' },
+    { id: 'w-6', name: 'Camila Rojas', role: 'Asesora de Servicio', specialty: 'Atención al Cliente, Citas y Facturación', phone: '610 667 788', email: 'camila.rojas@autotaller.pro', bay: 'Zona Entrega', activeOrders: 0, status: 'Disponible' },
+    { id: 'w-7', name: 'Mateo Navarro', role: 'Técnico de Frenos y Tren', specialty: 'Frenos ABS, Amortiguadores y Dirección', phone: '610 778 899', email: 'mateo.navarro@autotaller.pro', bay: 'Elevador 4', activeOrders: 1, status: 'En servicio' },
+    { id: 'w-8', name: 'Sofía Mendoza', role: 'Técnica de Mantenimiento', specialty: 'Aceite, Filtros, Climatización y DVI', phone: '610 889 900', email: 'sofia.mendoza@autotaller.pro', bay: 'Elevador 3', activeOrders: 0, status: 'Descanso' },
   ]);
+  const [workerFormMode, setWorkerFormMode] = useState<'add' | 'edit' | null>(null);
+  const [editingWorkerId, setEditingWorkerId] = useState<string | null>(null);
+  const [workerNotice, setWorkerNotice] = useState('');
+  const [workerForm, setWorkerForm] = useState({
+    name: '',
+    role: 'Mecánico',
+    specialty: '',
+    phone: '',
+    email: '',
+    bay: 'Elevador 1',
+    status: 'Disponible',
+  });
+
+  const handleOpenAddWorker = () => {
+    setWorkerForm({
+      name: '',
+      role: 'Mecánico',
+      specialty: '',
+      phone: '',
+      email: '',
+      bay: 'Elevador 1',
+      status: 'Disponible',
+    });
+    setEditingWorkerId(null);
+    setWorkerNotice('');
+    setWorkerFormMode('add');
+  };
+
+  const handleOpenEditWorker = (w: (typeof workersList)[number]) => {
+    setWorkerForm({
+      name: w.name,
+      role: w.role,
+      specialty: w.specialty,
+      phone: w.phone,
+      email: w.email,
+      bay: w.bay,
+      status: w.status,
+    });
+    setEditingWorkerId(w.id);
+    setWorkerNotice('');
+    setWorkerFormMode('edit');
+  };
+
+  const handleSaveWorkerForm = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!workerForm.name.trim()) return;
+
+    if (workerFormMode === 'add') {
+      const newWorker = {
+        id: `w-${Date.now()}`,
+        name: workerForm.name.trim(),
+        role: workerForm.role.trim() || 'Mecánico',
+        specialty: workerForm.specialty.trim() || 'Mecánica general',
+        phone: workerForm.phone.trim() || 'Por registrar',
+        email: workerForm.email.trim() || `${workerForm.name.toLowerCase().replace(/\s+/g, '.')}@autotaller.pro`,
+        bay: workerForm.bay,
+        activeOrders: 0,
+        status: workerForm.status,
+      };
+      setWorkersList((prev) => [newWorker, ...prev]);
+      setWorkerNotice(`Trabajador ${newWorker.name} agregado correctamente.`);
+    } else if (workerFormMode === 'edit' && editingWorkerId) {
+      setWorkersList((prev) =>
+        prev.map((w) =>
+          w.id === editingWorkerId
+            ? {
+                ...w,
+                name: workerForm.name.trim(),
+                role: workerForm.role.trim() || w.role,
+                specialty: workerForm.specialty.trim() || w.specialty,
+                phone: workerForm.phone.trim() || w.phone,
+                email: workerForm.email.trim() || w.email,
+                bay: workerForm.bay,
+                status: workerForm.status,
+              }
+            : w
+        )
+      );
+      setWorkerNotice(`Perfil de ${workerForm.name.trim()} actualizado correctamente.`);
+    }
+
+    setWorkshopSpaces((prev) =>
+      prev.map((sp) =>
+        sp.name === workerForm.bay ? { ...sp, assignedTech: workerForm.name.trim() } : sp
+      )
+    );
+    setWorkerFormMode(null);
+    setEditingWorkerId(null);
+  };
+
+  const handleAssignWorkerSpace = (workerId: string, newBay: string) => {
+    const worker = workersList.find((w) => w.id === workerId);
+    setWorkersList((prev) =>
+      prev.map((item) => (item.id === workerId ? { ...item, bay: newBay } : item))
+    );
+    if (worker) {
+      setWorkshopSpaces((prev) =>
+        prev.map((sp) => (sp.name === newBay ? { ...sp, assignedTech: worker.name } : sp))
+      );
+      setWorkerNotice(`Espacio de ${worker.name} actualizado a ${newBay}.`);
+    }
+  };
 
   // States for 08 Stock de Herramientas y Espacios del Taller
   const [toolsStock, setToolsStock] = useState([
@@ -2885,7 +2991,132 @@ export function AdminDashboardView({
                         Personal activo, especialidades, bahía asignada y carga de trabajo en tiempo real.
                       </p>
                     </div>
+
+                    <button
+                      type="button"
+                      onClick={handleOpenAddWorker}
+                      className="bg-[#be401f] hover:bg-[#a63417] text-white font-semibold text-[13px] px-6 py-3 flex items-center gap-2 transition-colors cursor-pointer self-start sm:self-auto shadow-sm rounded-full"
+                    >
+                      <span>+</span>
+                      <span>Agregar trabajador</span>
+                    </button>
                   </div>
+
+                  {workerNotice && (
+                    <div className="p-3 bg-[#dfe9de] border-l-4 border-[#365838] text-[#365838] text-xs font-medium flex items-center justify-between">
+                      <span>✓ {workerNotice}</span>
+                      <button type="button" onClick={() => setWorkerNotice('')} className="underline cursor-pointer">
+                        Cerrar
+                      </button>
+                    </div>
+                  )}
+
+                  {workerFormMode && (
+                    <form onSubmit={handleSaveWorkerForm} className="bg-[#fbfaf6] border-2 border-[#be401f] p-6 shadow-sm space-y-4 text-xs">
+                      <div className="flex items-center justify-between border-b border-[#deded4] pb-3">
+                        <h3 className="font-['Barlow_Condensed',sans-serif] font-bold text-2xl text-[#242720] uppercase">
+                          {workerFormMode === 'add' ? 'Agregar Nuevo Trabajador' : 'Editar Perfil de Trabajador'}
+                        </h3>
+                        <button
+                          type="button"
+                          onClick={() => setWorkerFormMode(null)}
+                          className="text-[#62645c] hover:text-[#242720] font-semibold cursor-pointer"
+                        >
+                          Cancelar ✕
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <div>
+                          <label className="block font-bold text-[#62645c] uppercase text-[10px] mb-1">Nombre completo *</label>
+                          <input
+                            type="text"
+                            required
+                            value={workerForm.name}
+                            onChange={(e) => setWorkerForm({ ...workerForm, name: e.target.value })}
+                            placeholder="Ej: Carlos Méndez"
+                            className="w-full bg-white border border-[#d4d3c9] focus:border-[#be401f] px-3 py-2 outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-bold text-[#62645c] uppercase text-[10px] mb-1">Cargo / Rol</label>
+                          <input
+                            type="text"
+                            value={workerForm.role}
+                            onChange={(e) => setWorkerForm({ ...workerForm, role: e.target.value })}
+                            placeholder="Ej: Técnico Senior"
+                            className="w-full bg-white border border-[#d4d3c9] focus:border-[#be401f] px-3 py-2 outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-bold text-[#62645c] uppercase text-[10px] mb-1">Especialidad</label>
+                          <input
+                            type="text"
+                            value={workerForm.specialty}
+                            onChange={(e) => setWorkerForm({ ...workerForm, specialty: e.target.value })}
+                            placeholder="Ej: Motor y Frenos"
+                            className="w-full bg-white border border-[#d4d3c9] focus:border-[#be401f] px-3 py-2 outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-bold text-[#62645c] uppercase text-[10px] mb-1">Teléfono</label>
+                          <input
+                            type="text"
+                            value={workerForm.phone}
+                            onChange={(e) => setWorkerForm({ ...workerForm, phone: e.target.value })}
+                            placeholder="610 000 000"
+                            className="w-full bg-white border border-[#d4d3c9] focus:border-[#be401f] px-3 py-2 outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-bold text-[#62645c] uppercase text-[10px] mb-1">Correo electrónico</label>
+                          <input
+                            type="email"
+                            value={workerForm.email}
+                            onChange={(e) => setWorkerForm({ ...workerForm, email: e.target.value })}
+                            placeholder="nombre@autotaller.pro"
+                            className="w-full bg-white border border-[#d4d3c9] focus:border-[#be401f] px-3 py-2 outline-none"
+                          />
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="block font-bold text-[#62645c] uppercase text-[10px] mb-1">Espacio</label>
+                            <select
+                              value={workerForm.bay}
+                              onChange={(e) => setWorkerForm({ ...workerForm, bay: e.target.value })}
+                              className="w-full bg-white border border-[#d4d3c9] focus:border-[#be401f] px-2.5 py-2 outline-none"
+                            >
+                              {workshopSpaces.map((sp) => (
+                                <option key={sp.id} value={sp.name}>{sp.name}</option>
+                              ))}
+                              <option value="Recepción">Recepción</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="block font-bold text-[#62645c] uppercase text-[10px] mb-1">Estado</label>
+                            <select
+                              value={workerForm.status}
+                              onChange={(e) => setWorkerForm({ ...workerForm, status: e.target.value })}
+                              className="w-full bg-white border border-[#d4d3c9] focus:border-[#be401f] px-2.5 py-2 outline-none"
+                            >
+                              <option value="Disponible">Disponible</option>
+                              <option value="En servicio">En servicio</option>
+                              <option value="Descanso">Descanso</option>
+                            </select>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex gap-3 pt-2">
+                        <button
+                          type="submit"
+                          className="bg-[#be401f] hover:bg-[#a63417] text-white font-semibold px-6 py-2.5 rounded-full transition-colors cursor-pointer"
+                        >
+                          {workerFormMode === 'add' ? 'Guardar nuevo trabajador' : 'Guardar cambios del perfil'}
+                        </button>
+                      </div>
+                    </form>
+                  )}
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
                     <div className="bg-[#fbfaf6] border-t border-[#d4d3c9] p-4 h-[88px] flex flex-col justify-between">
@@ -2920,9 +3151,9 @@ export function AdminDashboardView({
                           <th className="py-3 px-4">Cargo / Rol</th>
                           <th className="py-3 px-4">Especialidad</th>
                           <th className="py-3 px-4">Espacio Asignado</th>
-                          <th className="py-3 px-4">Teléfono</th>
+                          <th className="py-3 px-4">Contacto</th>
                           <th className="py-3 px-4">Estado</th>
-                          <th className="py-3 px-4 text-right">Cambiar Estado</th>
+                          <th className="py-3 px-4 text-right">Opciones</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#deded4]">
@@ -2931,8 +3162,22 @@ export function AdminDashboardView({
                             <td className="py-3.5 px-4 font-semibold text-[#242720]">{w.name}</td>
                             <td className="py-3.5 px-4 text-[#42463d]">{w.role}</td>
                             <td className="py-3.5 px-4 text-[#62645c]">{w.specialty}</td>
-                            <td className="py-3.5 px-4 font-mono text-[#242720]">{w.bay}</td>
-                            <td className="py-3.5 px-4 font-mono text-[#62645c]">{w.phone}</td>
+                            <td className="py-3.5 px-4">
+                              <select
+                                value={w.bay}
+                                onChange={(e) => handleAssignWorkerSpace(w.id, e.target.value)}
+                                className="bg-white border border-[#d4d3c9] px-2.5 py-1 text-[11px] font-mono font-semibold text-[#242720] rounded-full outline-none cursor-pointer"
+                              >
+                                {workshopSpaces.map((sp) => (
+                                  <option key={sp.id} value={sp.name}>{sp.name}</option>
+                                ))}
+                                <option value="Recepción">Recepción</option>
+                              </select>
+                            </td>
+                            <td className="py-3.5 px-4">
+                              <p className="font-mono text-[#242720]">{w.phone}</p>
+                              <p className="text-[11px] text-[#62645c]">{w.email}</p>
+                            </td>
                             <td className="py-3.5 px-4">
                               <span
                                 className={`inline-block px-2.5 py-0.5 text-[10px] font-bold uppercase rounded-full ${
@@ -2946,7 +3191,14 @@ export function AdminDashboardView({
                                 {w.status}
                               </span>
                             </td>
-                            <td className="py-3.5 px-4 text-right">
+                            <td className="py-3.5 px-4 text-right whitespace-nowrap space-x-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEditWorker(w)}
+                                className="px-3 py-1 bg-[#242720] hover:bg-[#be401f] text-white text-[11px] font-semibold rounded-full transition-colors cursor-pointer"
+                              >
+                                Editar perfil
+                              </button>
                               <select
                                 value={w.status}
                                 onChange={(e) =>
