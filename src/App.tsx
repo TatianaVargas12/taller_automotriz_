@@ -53,7 +53,7 @@ export default function App() {
   });
 
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(() => {
-    return safeStorage.getJSON<AuthUser | null>('autotaller_current_user', DEMO_ACCOUNTS[0]);
+    return safeStorage.getJSON<AuthUser | null>('autotaller_current_user', null);
   });
 
   const [authScreen, setAuthScreen] = useState<'login' | 'register' | 'recovery'>(() => {
@@ -367,7 +367,10 @@ export default function App() {
 
   const handleLogin = (user: AuthUser) => {
     setCurrentUser(user);
-    if (user.role === 'admin' || user.role === 'supervisor' || user.role === 'technician' || user.role === 'advisor') {
+    const hasPendingRequest = Boolean(safeStorage.getItem('autotaller_pending_client_request'));
+    if (hasPendingRequest) {
+      setViewMode('client');
+    } else if (user.role === 'admin' || user.role === 'supervisor' || user.role === 'technician' || user.role === 'advisor') {
       setViewMode('admin');
     } else {
       setViewMode('client');
