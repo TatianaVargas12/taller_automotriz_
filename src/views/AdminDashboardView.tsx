@@ -525,7 +525,83 @@ export function AdminDashboardView({
     mailUrl?: string;
   } | null>(null);
 
+  const [isEditingPresupuesto, setIsEditingPresupuesto] = useState(false);
+  const [presupuestoEditForm, setPresupuestoEditForm] = useState<{
+    vehicle: string;
+    estado: string;
+    items: { name: string; qty: number; price: string }[];
+  }>({
+    vehicle: '',
+    estado: 'Por aprobar',
+    items: [],
+  });
+
   const selectedPresupuesto = presupuestosList.find((p) => p.id === selectedPresupuestoId) || presupuestosList[0];
+
+  const parseEuroAmount = (val: string): number => {
+    const cleaned = val.replace(/[^\d,.-]/g, '').replace(/\./g, '').replace(',', '.');
+    const num = parseFloat(cleaned);
+    return Number.isNaN(num) ? 0 : num;
+  };
+
+  const formatEuroAmount = (num: number): string =>
+    num.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+
+  const startEditingPresupuesto = (p: (typeof presupuestosList)[number]) => {
+    setPresupuestoEditForm({
+      vehicle: p.vehicle,
+      estado: p.estado,
+      items: p.items.map((it) => ({ ...it })),
+    });
+    setPresupuestoNotice(null);
+    setIsEditingPresupuesto(true);
+  };
+
+  const handleSavePresupuestoEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const subtotalNum = presupuestoEditForm.items.reduce(
+      (sum, it) => sum + parseEuroAmount(it.price),
+      0
+    );
+    const ivaNum = subtotalNum * 0.21;
+    const totalNum = subtotalNum + ivaNum;
+
+    const statusBadge =
+      presupuestoEditForm.estado === 'Aceptado'
+        ? { statusBg: 'bg-[#dfe9de]', statusText: 'text-[#365838]' }
+        : presupuestoEditForm.estado === 'Rechazado'
+          ? { statusBg: 'bg-[#fdecea]', statusText: 'text-[#be401f]' }
+          : { statusBg: 'bg-[#f4e0d5]', statusText: 'text-[#9d351c]' };
+
+    setPresupuestosList((prev) =>
+      prev.map((item) =>
+        item.id === selectedPresupuesto.id
+          ? {
+              ...item,
+              vehicle: presupuestoEditForm.vehicle.trim() || item.vehicle,
+              estado: presupuestoEditForm.estado,
+              statusBg: statusBadge.statusBg,
+              statusText: statusBadge.statusText,
+              items: presupuestoEditForm.items.map((it) => ({
+                ...it,
+                name: it.name.trim() || 'Partida',
+                price: formatEuroAmount(parseEuroAmount(it.price)),
+              })),
+              subtotal: formatEuroAmount(subtotalNum),
+              total: formatEuroAmount(subtotalNum),
+              iva: formatEuroAmount(ivaNum),
+              totalConIva: formatEuroAmount(totalNum),
+            }
+          : item
+      )
+    );
+
+    setIsEditingPresupuesto(false);
+    setPresupuestoNotice({
+      type: 'success',
+      text: `Presupuesto ${selectedPresupuesto.num} actualizado correctamente.`,
+    });
+  };
 
   const handleSendPresupuesto = (p: (typeof presupuestosList)[number]) => {
     const matchedClient = clientsList.find(
@@ -2019,7 +2095,11 @@ export function AdminDashboardView({
                           .map((p) => (
                             <tr
                               key={p.id}
-                              onClick={() => setSelectedPresupuestoId(p.id)}
+                              onClick={() => {
+                                setSelectedPresupuestoId(p.id);
+                                setIsEditingPresupuesto(false);
+                                setPresupuestoNotice(null);
+                              }}
                               className={`hover:bg-[#f6f5ef] transition-colors cursor-pointer ${
                                 selectedPresupuestoId === p.id ? 'bg-[#f1e7de]' : ''
                               }`}
@@ -2054,84 +2134,173 @@ export function AdminDashboardView({
                         <p className="text-xs text-[#62645c]">{selectedPresupuesto.vehicle}</p>
                       </div>
 
-                      <div className="space-y-4">
-                        <p className="text-[11px] font-bold uppercase text-[#62645c]">Partidas y Repuestos</p>
-                        <div className="space-y-2 text-xs divide-y divide-[#deded4]">
-                          {selectedPresupuesto.items.map((it, idx) => (
-                            <div key={idx} className="pt-2 flex justify-between">
-                              <span className="text-[#242720]">{it.name}</span>
-                              <span className="font-mono font-semibold">{it.price}</span>
-                            </div>
-                          ))}
-                        </div>
+                      {isEditingPresupuesto ? (
+                        <form onSubmit={handleSavePresupuestoEdit} className="space-y-4 text-xs">
+                          <div>
+                            <label className="block font-bold text-[#62645c] uppercase text-[10px] mb-1">
+                              Vehículo
+                            </label>
+                            <input
+                              type="text"
+                              value={presupuestoEditForm.vehicle}
+                              onChange={(e) => setPresupuestoEditForm({ ...presupuestoEditForm, vehicle: e.target.value })}
+                              className="w-full bg-white border border-[#d4d3c9] focus:border-[#be401f] px-3 py-2 text-xs text-[#242720] outline-none"
+                            />
+                          </div>
 
-                        <div className="pt-4 border-t border-[#242720] space-y-1 text-xs">
-                          <div className="flex justify-between text-[#62645c]">
-                            <span>Base Imponible</span>
-                            <span className="font-mono">{selectedPresupuesto.subtotal}</span>
+                          <div>
+                            <label className="block font-bold text-[#62645c] uppercase text-[10px] mb-1">
+                              Estado del Presupuesto
+                            </label>
+                            <select
+                              value={presupuestoEditForm.estado}
+                              onChange={(e) => setPresupuestoEditForm({ ...presupuestoEditForm, estado: e.target.value })}
+                              className="w-full bg-white border border-[#d4d3c9] focus:border-[#be401f] px-3 py-2 text-xs text-[#242720] outline-none"
+                            >
+                              <option value="Por aprobar">Por aprobar</option>
+                              <option value="Aceptado">Aceptado</option>
+                              <option value="Rechazado">Rechazado</option>
+                            </select>
                           </div>
-                          <div className="flex justify-between text-[#62645c]">
-                            <span>IVA (21%)</span>
-                            <span className="font-mono">{selectedPresupuesto.iva}</span>
-                          </div>
-                          <div className="flex justify-between text-base font-bold text-[#242720] pt-2 border-t border-[#deded4]">
-                            <span>TOTAL PRESUPUESTO</span>
-                            <span className="font-mono">{selectedPresupuesto.totalConIva}</span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
 
-                    <div className="mt-8 pt-4 border-t border-[#deded4] space-y-2.5">
-                      {presupuestoNotice && (
-                        <div
-                          className={`p-3 text-xs border-l-4 ${
-                            presupuestoNotice.type === 'success'
-                              ? 'bg-[#dfe9de] border-[#365838] text-[#365838]'
-                              : presupuestoNotice.type === 'error'
-                                ? 'bg-[#fdecea] border-[#be401f] text-[#be401f]'
-                                : 'bg-[#f3f1ea] border-[#242720] text-[#242720]'
-                          }`}
-                        >
-                          <p className="font-medium">{presupuestoNotice.text}</p>
-                          {(presupuestoNotice.waUrl || presupuestoNotice.mailUrl) && (
-                            <div className="flex gap-3 mt-1.5 font-semibold underline">
-                              {presupuestoNotice.waUrl && (
-                                <a href={presupuestoNotice.waUrl} target="_blank" rel="noopener noreferrer">
-                                  Abrir WhatsApp ↗
-                                </a>
-                              )}
-                              {presupuestoNotice.mailUrl && (
-                                <a href={presupuestoNotice.mailUrl}>
-                                  Enviar por Email ↗
-                                </a>
-                              )}
+                          <div className="space-y-2">
+                            <p className="text-[10px] font-bold uppercase text-[#62645c]">Partidas y Repuestos</p>
+                            {presupuestoEditForm.items.map((it, idx) => (
+                              <div key={idx} className="grid grid-cols-12 gap-2">
+                                <input
+                                  type="text"
+                                  value={it.name}
+                                  onChange={(e) => {
+                                    const next = [...presupuestoEditForm.items];
+                                    next[idx] = { ...next[idx], name: e.target.value };
+                                    setPresupuestoEditForm({ ...presupuestoEditForm, items: next });
+                                  }}
+                                  className="col-span-8 bg-white border border-[#d4d3c9] focus:border-[#be401f] px-2.5 py-1.5 text-xs text-[#242720] outline-none"
+                                />
+                                <input
+                                  type="text"
+                                  value={it.price}
+                                  onChange={(e) => {
+                                    const next = [...presupuestoEditForm.items];
+                                    next[idx] = { ...next[idx], price: e.target.value };
+                                    setPresupuestoEditForm({ ...presupuestoEditForm, items: next });
+                                  }}
+                                  className="col-span-4 bg-white border border-[#d4d3c9] focus:border-[#be401f] px-2.5 py-1.5 text-xs font-mono text-right text-[#242720] outline-none"
+                                />
+                              </div>
+                            ))}
+                          </div>
+
+                          <div className="flex gap-2 pt-3 border-t border-[#deded4]">
+                            <button
+                              type="submit"
+                              className="flex-1 bg-[#be401f] hover:bg-[#a63417] text-white text-xs font-semibold py-2.5 px-4 rounded-full transition-colors cursor-pointer"
+                            >
+                              Guardar cambios
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setIsEditingPresupuesto(false)}
+                              className="border border-[#d4d3c9] hover:border-[#242720] text-[#62645c] hover:text-[#242720] text-xs font-semibold py-2.5 px-4 rounded-full transition-colors cursor-pointer"
+                            >
+                              Cancelar
+                            </button>
+                          </div>
+                        </form>
+                      ) : (
+                        <div className="space-y-4">
+                          <p className="text-[11px] font-bold uppercase text-[#62645c]">Partidas y Repuestos</p>
+                          <div className="space-y-2 text-xs divide-y divide-[#deded4]">
+                            {selectedPresupuesto.items.map((it, idx) => (
+                              <div key={idx} className="pt-2 flex justify-between">
+                                <span className="text-[#242720]">{it.name}</span>
+                                <span className="font-mono font-semibold">{it.price}</span>
+                              </div>
+                            ))}
+                          </div>
+
+                          <div className="pt-4 border-t border-[#242720] space-y-1 text-xs">
+                            <div className="flex justify-between text-[#62645c]">
+                              <span>Base Imponible</span>
+                              <span className="font-mono">{selectedPresupuesto.subtotal}</span>
                             </div>
-                          )}
+                            <div className="flex justify-between text-[#62645c]">
+                              <span>IVA (21%)</span>
+                              <span className="font-mono">{selectedPresupuesto.iva}</span>
+                            </div>
+                            <div className="flex justify-between text-base font-bold text-[#242720] pt-2 border-t border-[#deded4]">
+                              <span>TOTAL PRESUPUESTO</span>
+                              <span className="font-mono">{selectedPresupuesto.totalConIva}</span>
+                            </div>
+                          </div>
                         </div>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => handleSendPresupuesto(selectedPresupuesto)}
-                        className="w-full bg-[#be401f] hover:bg-[#a63417] text-white text-xs font-semibold py-3 transition-colors cursor-pointer rounded-full"
-                      >
-                        Enviar al cliente por WhatsApp / Email
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleApprovePresupuesto(selectedPresupuesto)}
-                        className="w-full bg-[#242720] hover:bg-[#3a3d32] text-white text-xs font-semibold py-3 px-6 transition-colors cursor-pointer rounded-full"
-                      >
-                        Aprobar Presupuesto
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleRejectPresupuesto(selectedPresupuesto)}
-                        className="w-full border border-[#be401f] text-[#be401f] hover:bg-[#fdecea] text-xs font-semibold py-3 px-6 transition-colors cursor-pointer rounded-full"
-                      >
-                        Rechazar Presupuesto
-                      </button>
                     </div>
+
+                    {!isEditingPresupuesto && (
+                      <div className="mt-8 pt-4 border-t border-[#deded4] space-y-2.5">
+                        {presupuestoNotice && (
+                          <div
+                            className={`p-3 text-xs border-l-4 ${
+                              presupuestoNotice.type === 'success'
+                                ? 'bg-[#dfe9de] border-[#365838] text-[#365838]'
+                                : presupuestoNotice.type === 'error'
+                                  ? 'bg-[#fdecea] border-[#be401f] text-[#be401f]'
+                                  : 'bg-[#f3f1ea] border-[#242720] text-[#242720]'
+                            }`}
+                          >
+                            <p className="font-medium">{presupuestoNotice.text}</p>
+                            {(presupuestoNotice.waUrl || presupuestoNotice.mailUrl) && (
+                              <div className="flex gap-3 mt-1.5 font-semibold underline">
+                                {presupuestoNotice.waUrl && (
+                                  <a href={presupuestoNotice.waUrl} target="_blank" rel="noopener noreferrer">
+                                    Abrir WhatsApp ↗
+                                  </a>
+                                )}
+                                {presupuestoNotice.mailUrl && (
+                                  <a href={presupuestoNotice.mailUrl}>
+                                    Enviar por Email ↗
+                                  </a>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                        {selectedPresupuesto.estado === 'Aceptado' || selectedPresupuesto.estado === 'Rechazado' ? (
+                          <button
+                            type="button"
+                            onClick={() => startEditingPresupuesto(selectedPresupuesto)}
+                            className="w-full bg-[#242720] hover:bg-[#3a3d32] text-white text-xs font-semibold py-3 px-6 transition-colors cursor-pointer rounded-full"
+                          >
+                            Editar Presupuesto
+                          </button>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleSendPresupuesto(selectedPresupuesto)}
+                              className="w-full bg-[#be401f] hover:bg-[#a63417] text-white text-xs font-semibold py-3 transition-colors cursor-pointer rounded-full"
+                            >
+                              Enviar al cliente por WhatsApp / Email
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleApprovePresupuesto(selectedPresupuesto)}
+                              className="w-full bg-[#242720] hover:bg-[#3a3d32] text-white text-xs font-semibold py-3 px-6 transition-colors cursor-pointer rounded-full"
+                            >
+                              Aprobar Presupuesto
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRejectPresupuesto(selectedPresupuesto)}
+                              className="w-full border border-[#be401f] text-[#be401f] hover:bg-[#fdecea] text-xs font-semibold py-3 px-6 transition-colors cursor-pointer rounded-full"
+                            >
+                              Rechazar Presupuesto
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               </>
