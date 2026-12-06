@@ -76,25 +76,38 @@ export function ClientPortalView({
   }, [isPaused, heroSlides.length]);
 
   // Appointment form state
-  const [formData, setFormData] = useState({
-    nombre: '',
-    telefono: '',
-    placa: '',
-    descripcion: '',
+  const [formData, setFormData] = useState(() => {
+    try {
+      const saved = localStorage.getItem('autotaller_pending_client_request');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        return {
+          nombre: parsed.nombre || '',
+          telefono: parsed.telefono || '',
+          placa: parsed.placa || '',
+          descripcion: parsed.descripcion || '',
+        };
+      }
+    } catch {
+      // Ignorar
+    }
+    return {
+      nombre: '',
+      telefono: '',
+      placa: '',
+      descripcion: '',
+    };
   });
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!formData.nombre.trim() || !formData.telefono.trim() || submitting) return;
-
+  const dispatchClientRequest = async (draft: typeof formData) => {
     setSubmitting(true);
     const payload = {
-      name: formData.nombre.trim(),
-      phone: formData.telefono.trim(),
-      plate: formData.placa.trim().toUpperCase(),
-      description: formData.descripcion.trim(),
+      name: draft.nombre.trim(),
+      phone: draft.telefono.trim(),
+      plate: draft.placa.trim().toUpperCase(),
+      description: draft.descripcion.trim(),
     };
 
     let createdItem: Record<string, any> = {
@@ -138,6 +151,54 @@ export function ClientPortalView({
 
     setSubmitting(false);
     setSubmitted(true);
+  };
+
+  // Retomar y enviar automáticamente la solicitud pendiente al iniciar sesión o registrarse
+  useEffect(() => {
+    if (!currentUser) return;
+    try {
+      const pendingRaw = localStorage.getItem('autotaller_pending_client_request');
+      if (!pendingRaw) return;
+      const pending = JSON.parse(pendingRaw);
+      localStorage.removeItem('autotaller_pending_client_request');
+      const restored = {
+        nombre: (pending.nombre || currentUser.name || '').trim(),
+        telefono: (pending.telefono || currentUser.phone || '').trim(),
+        placa: (pending.placa || '').trim().toUpperCase(),
+        descripcion: (pending.descripcion || '').trim(),
+      };
+      if (restored.nombre && restored.telefono) {
+        setFormData(restored);
+        dispatchClientRequest(restored).then(() => {
+          const el = document.getElementById('contacto');
+          if (el) el.scrollIntoView({ behavior: 'smooth' });
+        });
+      }
+    } catch {
+      // Ignorar
+    }
+  }, [currentUser]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formData.nombre.trim() || !formData.telefono.trim() || submitting) return;
+
+    // Si el usuario no ha iniciado sesión ni se ha registrado, guardar datos y redirigir a Login/Registro
+    if (!currentUser) {
+      try {
+        localStorage.setItem('autotaller_pending_client_request', JSON.stringify(formData));
+      } catch {
+        // Ignorar
+      }
+      if (onNavigateToLogin) {
+        onNavigateToLogin();
+      } else if (onNavigateToRegister) {
+        onNavigateToRegister();
+      }
+      return;
+    }
+
+    await dispatchClientRequest(formData);
   };
 
   const scrollTo = (id: string) => {
@@ -820,6 +881,11 @@ export function ClientPortalView({
 
                   <p className="text-[#c1c3b7] text-[11px]">
                     Al enviar, aceptas la política de privacidad.
+                    {!currentUser && (
+                      <span className="block text-[#e8a38a] mt-1">
+                        Si aún no has iniciado sesión, te redirigiremos para iniciar sesión o registrarte y enviaremos tu solicitud automáticamente al volver.
+                      </span>
+                    )}
                   </p>
 
                   <button
