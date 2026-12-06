@@ -377,7 +377,88 @@ export function AdminDashboardView({
     { id: 't-3', name: 'Compresor Neumático Industrial 500L', category: 'Neumática', qty: 1, minQty: 1, location: 'Cuarto Técnico', status: 'Operativo' },
     { id: 't-4', name: 'Juego Pastillas / Extractores de Embrague', category: 'Especializada', qty: 1, minQty: 2, location: 'Estantería B-2', status: 'Stock bajo' },
     { id: 't-5', name: 'Equipo de Alineación Láser 3D', category: 'Dirección', qty: 1, minQty: 1, location: 'Bahía 2', status: 'Operativo' },
+    { id: 't-6', name: 'Pistola de Impacto Neumática 1/2" 1200 Nm', category: 'Neumática', qty: 5, minQty: 3, location: 'Elevadores 1-4', status: 'Operativo' },
+    { id: 't-7', name: 'Gato Hidráulico de Foso 2.5T', category: 'Hidráulica', qty: 2, minQty: 2, location: 'Fosa 5', status: 'Operativo' },
+    { id: 't-8', name: 'Estación de Carga A/C R134a / R1234yf', category: 'Climatización', qty: 1, minQty: 1, location: 'Zona Climatización', status: 'Operativo' },
+    { id: 't-9', name: 'Osciloscopio Automotriz 4 Canales', category: 'Electrónica', qty: 1, minQty: 2, location: 'Carro Diagnosis 1', status: 'Stock bajo' },
+    { id: 't-10', name: 'Purgador Automático de Frenos ABS', category: 'Hidráulica', qty: 2, minQty: 1, location: 'Elevador 4', status: 'Operativo' },
+    { id: 't-11', name: 'Kit de Calado de Distribución Multimarcas', category: 'Especializada', qty: 3, minQty: 2, location: 'Estantería A-1', status: 'Operativo' },
+    { id: 't-12', name: 'Guantes Dieléctricos 1000V + Kit Híbridos', category: 'Seguridad', qty: 2, minQty: 3, location: 'Armario EPI', status: 'Stock bajo' },
   ]);
+
+  const [toolSearch, setToolSearch] = useState('');
+  const [toolCategoryFilter, setToolCategoryFilter] = useState('Todas');
+  const [toolFormMode, setToolFormMode] = useState<'add' | 'edit' | null>(null);
+  const [editingToolId, setEditingToolId] = useState<string | null>(null);
+  const [toolNotice, setToolNotice] = useState('');
+  const [toolForm, setToolForm] = useState({
+    name: '',
+    category: 'Mecánica',
+    location: '',
+    qty: 1,
+    minQty: 1,
+  });
+
+  const handleOpenAddTool = () => {
+    setToolForm({ name: '', category: 'Mecánica', location: 'Tablero Principal', qty: 1, minQty: 1 });
+    setEditingToolId(null);
+    setToolNotice('');
+    setToolFormMode('add');
+  };
+
+  const handleOpenEditTool = (t: (typeof toolsStock)[number]) => {
+    setToolForm({
+      name: t.name,
+      category: t.category,
+      location: t.location,
+      qty: t.qty,
+      minQty: t.minQty,
+    });
+    setEditingToolId(t.id);
+    setToolNotice('');
+    setToolFormMode('edit');
+  };
+
+  const handleSaveToolForm = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!toolForm.name.trim()) return;
+    const qtyNum = Math.max(0, Number(toolForm.qty) || 0);
+    const minQtyNum = Math.max(1, Number(toolForm.minQty) || 1);
+    const status = qtyNum < minQtyNum ? 'Stock bajo' : 'Operativo';
+
+    if (toolFormMode === 'add') {
+      const newTool = {
+        id: `t-${Date.now()}`,
+        name: toolForm.name.trim(),
+        category: toolForm.category,
+        location: toolForm.location.trim() || 'Almacén Central',
+        qty: qtyNum,
+        minQty: minQtyNum,
+        status,
+      };
+      setToolsStock((prev) => [newTool, ...prev]);
+      setToolNotice(`Herramienta "${newTool.name}" agregada al inventario.`);
+    } else if (toolFormMode === 'edit' && editingToolId) {
+      setToolsStock((prev) =>
+        prev.map((t) =>
+          t.id === editingToolId
+            ? {
+                ...t,
+                name: toolForm.name.trim(),
+                category: toolForm.category,
+                location: toolForm.location.trim() || t.location,
+                qty: qtyNum,
+                minQty: minQtyNum,
+                status,
+              }
+            : t
+        )
+      );
+      setToolNotice(`Herramienta "${toolForm.name.trim()}" actualizada.`);
+    }
+    setToolFormMode(null);
+    setEditingToolId(null);
+  };
 
   const [workshopSpaces, setWorkshopSpaces] = useState([
     { id: 's-1', name: 'Elevador 1', type: 'Hidráulico 4T', assignedTech: 'Pablo Herrera', currentOrder: '#1042 · Seat León', status: 'Ocupado' },
@@ -3295,14 +3376,125 @@ export function AdminDashboardView({
 
                   {/* Stock de Herramientas */}
                   <div className="bg-[#fbfaf6] border border-[#d4d3c9] p-6 shadow-xs space-y-4">
-                    <div className="flex items-center justify-between border-b border-[#deded4] pb-3">
-                      <h3 className="font-['Barlow_Condensed',sans-serif] font-bold text-2xl text-[#242720] uppercase">
-                        Stock de Herramientas y Equipos
-                      </h3>
-                      <span className="text-xs font-semibold text-[#be401f]">
-                        {toolsStock.filter((t) => t.qty < t.minQty).length} alerta(s) de stock bajo
-                      </span>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#deded4] pb-3">
+                      <div>
+                        <h3 className="font-['Barlow_Condensed',sans-serif] font-bold text-2xl text-[#242720] uppercase">
+                          Stock de Herramientas y Equipos ({toolsStock.length})
+                        </h3>
+                        <span className="text-xs font-semibold text-[#be401f]">
+                          {toolsStock.filter((t) => t.qty < t.minQty).length} alerta(s) de stock bajo
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <input
+                          type="text"
+                          value={toolSearch}
+                          onChange={(e) => setToolSearch(e.target.value)}
+                          placeholder="Buscar herramienta o ubicación..."
+                          className="bg-white border border-[#d4d3c9] focus:border-[#be401f] px-3 py-1.5 text-xs outline-none w-[200px]"
+                        />
+                        <select
+                          value={toolCategoryFilter}
+                          onChange={(e) => setToolCategoryFilter(e.target.value)}
+                          className="bg-white border border-[#d4d3c9] px-3 py-1.5 text-xs font-semibold rounded-full outline-none cursor-pointer"
+                        >
+                          <option value="Todas">Todas las categorías</option>
+                          <option value="Electrónica">Electrónica</option>
+                          <option value="Mecánica">Mecánica</option>
+                          <option value="Neumática">Neumática</option>
+                          <option value="Especializada">Especializada</option>
+                          <option value="Dirección">Dirección</option>
+                          <option value="Hidráulica">Hidráulica</option>
+                          <option value="Climatización">Climatización</option>
+                          <option value="Seguridad">Seguridad</option>
+                        </select>
+                        <button
+                          type="button"
+                          onClick={handleOpenAddTool}
+                          className="bg-[#be401f] hover:bg-[#a63417] text-white text-xs font-semibold px-4 py-2 rounded-full transition-colors cursor-pointer"
+                        >
+                          + Agregar herramienta / equipo
+                        </button>
+                      </div>
                     </div>
+
+                    {toolNotice && (
+                      <div className="p-3 bg-[#dfe9de] border-l-4 border-[#365838] text-[#365838] text-xs font-medium flex items-center justify-between">
+                        <span>✓ {toolNotice}</span>
+                        <button type="button" onClick={() => setToolNotice('')} className="underline cursor-pointer">
+                          Cerrar
+                        </button>
+                      </div>
+                    )}
+
+                    {toolFormMode && (
+                      <form onSubmit={handleSaveToolForm} className="bg-[#f3f1ea] border border-[#d4d3c9] p-4 space-y-3 text-xs">
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold uppercase text-[#242720]">
+                            {toolFormMode === 'add' ? 'Nueva Herramienta o Equipo' : 'Editar Herramienta / Equipo'}
+                          </span>
+                          <button type="button" onClick={() => setToolFormMode(null)} className="text-[#62645c] hover:text-[#242720] cursor-pointer">
+                            Cancelar ✕
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                          <input
+                            type="text"
+                            required
+                            value={toolForm.name}
+                            onChange={(e) => setToolForm({ ...toolForm, name: e.target.value })}
+                            placeholder="Nombre de herramienta *"
+                            className="lg:col-span-2 bg-white border border-[#d4d3c9] px-3 py-2 outline-none"
+                          />
+                          <select
+                            value={toolForm.category}
+                            onChange={(e) => setToolForm({ ...toolForm, category: e.target.value })}
+                            className="bg-white border border-[#d4d3c9] px-3 py-2 outline-none"
+                          >
+                            <option value="Electrónica">Electrónica</option>
+                            <option value="Mecánica">Mecánica</option>
+                            <option value="Neumática">Neumática</option>
+                            <option value="Especializada">Especializada</option>
+                            <option value="Dirección">Dirección</option>
+                            <option value="Hidráulica">Hidráulica</option>
+                            <option value="Climatización">Climatización</option>
+                            <option value="Seguridad">Seguridad</option>
+                          </select>
+                          <input
+                            type="text"
+                            value={toolForm.location}
+                            onChange={(e) => setToolForm({ ...toolForm, location: e.target.value })}
+                            placeholder="Ubicación (ej. Bahía 2)"
+                            className="bg-white border border-[#d4d3c9] px-3 py-2 outline-none"
+                          />
+                          <div className="grid grid-cols-2 gap-2">
+                            <input
+                              type="number"
+                              min={0}
+                              value={toolForm.qty}
+                              onChange={(e) => setToolForm({ ...toolForm, qty: Number(e.target.value) })}
+                              title="Cantidad actual"
+                              className="bg-white border border-[#d4d3c9] px-2 py-2 outline-none"
+                            />
+                            <input
+                              type="number"
+                              min={1}
+                              value={toolForm.minQty}
+                              onChange={(e) => setToolForm({ ...toolForm, minQty: Number(e.target.value) })}
+                              title="Stock mínimo"
+                              className="bg-white border border-[#d4d3c9] px-2 py-2 outline-none"
+                            />
+                          </div>
+                        </div>
+                        <button
+                          type="submit"
+                          className="bg-[#242720] hover:bg-[#be401f] text-white font-semibold px-5 py-2 rounded-full transition-colors cursor-pointer"
+                        >
+                          {toolFormMode === 'add' ? 'Guardar herramienta' : 'Actualizar herramienta'}
+                        </button>
+                      </form>
+                    )}
 
                     <div className="overflow-x-auto">
                       <table className="w-full text-left border-collapse text-xs">
@@ -3313,11 +3505,18 @@ export function AdminDashboardView({
                             <th className="py-2.5 px-4">Ubicación</th>
                             <th className="py-2.5 px-4">Stock</th>
                             <th className="py-2.5 px-4">Estado</th>
-                            <th className="py-2.5 px-4 text-right">Ajustar Stock</th>
+                            <th className="py-2.5 px-4 text-right">Opciones / Stock</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#deded4]">
-                          {toolsStock.map((t) => {
+                          {toolsStock
+                            .filter((t) => (toolCategoryFilter === 'Todas' ? true : t.category === toolCategoryFilter))
+                            .filter((t) => {
+                              if (!toolSearch.trim()) return true;
+                              const q = toolSearch.toLowerCase();
+                              return t.name.toLowerCase().includes(q) || t.location.toLowerCase().includes(q) || t.category.toLowerCase().includes(q);
+                            })
+                            .map((t) => {
                             const isLow = t.qty < t.minQty;
                             return (
                               <tr key={t.id} className="hover:bg-[#f6f5ef] transition-colors">
@@ -3337,6 +3536,13 @@ export function AdminDashboardView({
                                   </span>
                                 </td>
                                 <td className="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenEditTool(t)}
+                                    className="px-3 py-1 border border-[#d4d3c9] hover:border-[#242720] text-[#242720] text-[11px] font-semibold rounded-full transition-colors cursor-pointer"
+                                  >
+                                    Editar
+                                  </button>
                                   <button
                                     type="button"
                                     onClick={() =>
