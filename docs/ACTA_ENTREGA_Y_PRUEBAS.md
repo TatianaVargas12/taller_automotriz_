@@ -1,6 +1,9 @@
 # Acta de Entrega, Verificación QA y Despliegue Cloud — AutoTaller Pro
 
-**Fecha de Cierre:** 2026-12-01  
+**Fecha de Cierre:** 2026-12-08  
+**Rama Principal de Producción:** `main` (consolidada tras integrar `Dev` y retirar ramas temporales `Dev` y `QA`)  
+**URL en Producción (HTTPS):** `https://taller-automotriz-1.onrender.com` (`GET /health` → `"status": "healthy"`, MySQL 8.4)  
+**Suite Automatizada:** **92 pruebas PHPUnit (523 aserciones)** + `vendor/bin/pint --test` en verde.  
 **Stack Verificado:** Laravel 13.x / PHP 8.4–8.5 (`declare(strict_types=1);`), MySQL 8.4 LTS (InnoDB), React 19 + Vite + Tailwind CSS v4, PHPUnit 11.
 
 ---
@@ -36,6 +39,8 @@ Auditoria realizada sobre los componentes React (`src/views/`, `src/components/`
 - **Responsividad Multidispositivo:** Uso consistente de rejillas adaptativas (`grid-cols-1 sm:grid-cols-2 lg:grid-cols-4`, `lg:col-span-4`/`lg:col-span-8`) y contenedores `overflow-x-auto` en tablas operativas y filtros para evitar desbordamiento horizontal en móvil y tablet.
 - **Prevención de Doble Envío:** Botones de envío bloqueados (`disabled={loading}`) durante peticiones asíncronas en formularios de autenticación, recuperación OTP y modales de órdenes.
 - **Estados Vacíos y Feedback Inline:** Mensajes claros de estado vacío (*"No se encontraron órdenes con los criterios actuales"*), validaciones *inline* en formularios y selector internacional de indicativos telefónicos (`COUNTRY_DIAL_CODES`) en recuperación de cuenta.
+- **Flujo de Solicitud Autenticada y Propagación en Tiempo Real:** Solicitud de cita con campo `Placa / Matrícula` que redirige automáticamente a Login/Registro si no hay sesión activa y retoma los datos al volver; propagación automática de cada cita nueva a **Resumen**, **Citas**, **Órdenes Kanban**, **Clientes**, **Presupuestos (`#P-WEB`)** y **Facturación (`F-2026-W`)** con estadísticas de ganancias en tiempo real (**Día / Mes / Anual**) y persistencia sin pérdida al recargar (`mergeClientRequests` + `localStorage` + `BroadcastChannel`).
+- **Módulos Operativos Adicionales:** Gestión completa de **07 Trabajadores** (alta, edición de perfil y asignación de espacios) y **08 Herramientas y Espacios del Taller** (bahías/elevadores y stock con alertas de mínimo).
 
 ---
 

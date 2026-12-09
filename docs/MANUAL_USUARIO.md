@@ -34,10 +34,24 @@ Guía operativa rápida para los cuatro perfiles del taller automotriz (**Admini
 
 ### D. Cliente (`client`)
 - Consulta el estado en tiempo real de sus vehículos, diagnósticos aprobados e historial de órdenes de servicio sin acceso a información de otros clientes.
+- **Solicitud de Cita en el Portal Público:** Puede diligenciar nombre, teléfono, **Placa / Matrícula** y descripción de la falla en el formulario *¿Lo miramos?*. Si aún no ha iniciado sesión, el sistema guarda temporalmente sus datos, lo redirige a iniciar sesión o registrarse y, al volver, retoma y envía automáticamente la solicitud.
 
 ---
 
-## 3. Ciclo de Vida de una Orden de Servicio
+## 3. Módulos del Panel de Administración (Tiempo Real)
+
+1. **`01 Resumen`:** Alerta en vivo de solicitudes entrantes, 4 KPIs dinámicos y tabla general de vehículos en taller.
+2. **`02 Citas`:** Panel de solicitudes en tiempo real (`Confirmar` / `Atendida`), formulario integrado **`+ Nueva cita`** y agenda diaria con persistencia garantizada al recargar la página (`F5`).
+3. **`03 Órdenes de trabajo`:** Tablero Kanban de 5 etapas y vista de lista con ficha de descripción general completa y cambio de estado dinámico.
+4. **`04 Clientes y vehículos`:** Directorio sincronizado con las nuevas citas y edición persistente de datos personales y del vehículo.
+5. **`05 Presupuestos`:** Generación automática de presupuestos `#P-WEB` por cada cita nueva, envío por WhatsApp/Email, aprobación/rechazo y edición con recálculo automático de IVA (21%).
+6. **`06 Facturación`:** Facturas automáticas `F-2026-W` vinculadas a cada presupuesto, registro rápido de cobro (`Registrar cobro`) y **Estadísticas de Ganancias en Tiempo Real (Día / Mes / Anual)**.
+7. **`07 Trabajadores`:** Gestión del equipo técnico (agregar, editar perfil, disponibilidad y asignación de bahía/elevador).
+8. **`08 Herramientas y Espacios`:** Control de ocupación de elevadores/bahías y stock de herramientas con buscador, filtro por categoría, ajuste `+`/`-` y alertas de stock bajo.
+
+---
+
+## 4. Ciclo de Vida de una Orden de Servicio
 
 ```text
 [PENDIENTE] ──► [EN_DIAGNOSTICO] ──► [EN_REPARACION] ◄──► [EN_ESPERA_APROBACION]

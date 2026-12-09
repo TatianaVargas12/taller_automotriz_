@@ -10,10 +10,10 @@ Plataforma web **Monolito Modular** para la gestión operativa, técnica y admin
 | :--- | :--- | :--- |
 | **Backend Core** | **Laravel 13.x / PHP 8.4–8.5 (`declare(strict_types=1);`)** | API REST bajo `/api/v1`, FormRequests, Servicios de Dominio (`app/Services/`), Políticas RBAC (`role:`) y Laravel Sanctum. |
 | **Base de Datos** | **MySQL 8.4 LTS (InnoDB)** | Integridad referencial, unicidad compuesta, bloqueo pesimista (`lockForUpdate()`) para folios `ORD-YYYY-NNNN` y auditoría (`audit_logs`, `order_status_history`). |
-| **Frontend** | **React 19 + TypeScript + Vite + Tailwind CSS v4** | SPA modular (`src/views/`, `src/components/`) + vista previa interactiva en XAMPP (`autotaller_design_preview.html`). |
+| **Frontend** | **React 19 + TypeScript + Vite + Tailwind CSS v4** | SPA modular (`src/views/`, `src/components/`) con portal público del cliente, solicitud de citas con redirección autenticada y panel administrativo de 8 módulos en tiempo real con persistencia ante recargas. |
 | **Asistente IA (BFF)** | **OpenAI API (`OpenAiAdapter`)** | `AiProviderInterface` con timeout de 30 s, sanitización pre-prompt `PiiSanitizerService` (Ley 1581) y escape XSS post-respuesta. |
-| **Pruebas Automatizadas** | **PHPUnit 11** | 90 pruebas de integración y E2E (incluyendo Matriz Crítica `PT-001` a `PT-018` y flujo operativo de 8 pasos). |
-| **Despliegue Cloud (PaaS)** | **Docker + Railway / Render** | Contenedor reproducible (`Dockerfile`, `start.sh`), TLS 1.3 detrás de `TrustProxies` y endpoint `/health`. |
+| **Pruebas Automatizadas** | **PHPUnit 11** | 92 pruebas de integración y E2E (523 aserciones, incluyendo Matriz Crítica `PT-001` a `PT-018`, `ClientRequestApiTest` y flujo operativo de 8 pasos). |
+| **Despliegue Cloud (PaaS)** | **Docker + Render / Railway** | Contenedor reproducible (`Dockerfile`, `start.sh`) desplegado desde la rama **`main`**, TLS 1.3 detrás de `TrustProxies` y endpoint `/health`. |
 
 ---
 
@@ -58,7 +58,7 @@ php artisan serve
 
 ### Ejecución de Pruebas y Linter
 ```bash
-# Ejecutar toda la suite (90 pruebas / 500+ aserciones)
+# Ejecutar toda la suite (92 pruebas / 523 aserciones)
 php artisan test
 
 # Verificar estándar de código PSR-12
@@ -67,9 +67,9 @@ vendor/bin/pint --test
 
 ---
 
-## 4. Despliegue en Plataforma PaaS (Railway / Render)
+## 4. Despliegue en Plataforma PaaS (Render / Railway)
 
-1. Conecta este repositorio en **Railway** o **Render**.
+1. Conecta este repositorio en **Render** o **Railway** apuntando a la rama **`main`**.
 2. Añade un servicio **MySQL 8.4** y enlaza las variables `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`.
 3. Configura en el panel PaaS:
    - `APP_ENV=production`

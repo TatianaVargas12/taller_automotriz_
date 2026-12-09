@@ -21,7 +21,7 @@ Configuración lista para desplegar el backend Laravel y la compilación Vite en
 APP_NAME="AutoTaller Pro"
 APP_ENV=production
 APP_DEBUG=false
-APP_URL=https://tu-servicio.up.railway.app
+APP_URL=https://taller-automotriz-1.onrender.com
 APP_TIMEZONE=America/Bogota
 
 DB_CONNECTION=mysql
@@ -48,9 +48,16 @@ RUN_SEEDERS=true
 
 ---
 
-## 4. Pasos de Despliegue en Railway / Render
-1. Crear nuevo proyecto en **Railway** o **Render** conectado al repositorio Git (`Dev` o `main`).
+## 4. Pasos de Despliegue en Render / Railway
+1. Crear nuevo proyecto en **Render** (o **Railway**) conectado al repositorio Git en la rama principal **`main`** (rama única consolidada en producción).
 2. Provisionar un servicio gestionado **MySQL 8.4** dentro del mismo proyecto.
 3. Configurar las variables de entorno en el panel del servicio web (sin incluir secretos en el código).
 4. Ejecutar el despliegue: la plataforma construirá el `Dockerfile`, correrá `./start.sh` y verificará salud en `/health`.
 5. Una vez inicializados roles y usuario administrador, cambiar `RUN_SEEDERS=false` para reinicios posteriores.
+
+---
+
+## 5. Entorno en Producción Verificado
+- **URL Pública (HTTPS):** `https://taller-automotriz-1.onrender.com`
+- **Healthcheck Activo:** `https://taller-automotriz-1.onrender.com/health` (`"status": "healthy"`, `"Connected to MySQL 8.4 database."`)
+- **Rama de Despliegue:** `main`
